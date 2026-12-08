@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\FingerAccess;
+use Illuminate\Database\Seeder;
 
 class FingerAccessSeeder extends Seeder
 {
@@ -43,7 +43,15 @@ class FingerAccessSeeder extends Seeder
         ];
 
         foreach ($data as $row) {
-            FingerAccess::create($row);
+            FingerAccess::updateOrCreate(
+                ['ip_address' => $row['ip_address']],
+                [
+                    'unit' => $row['unit'],
+                    'kode_ruangan' => $row['kode_ruangan'],
+                    'nama_ruangan' => $row['nama_ruangan'],
+                    'status' => 'unknown',
+                ]
+            );
         }
     }
 }

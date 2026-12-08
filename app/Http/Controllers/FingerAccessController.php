@@ -3,14 +3,129 @@
 namespace App\Http\Controllers;
 
 use App\Models\FingerAccess;
+use App\Services\DeviceUptime;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FingerAccessController extends Controller
 {
+    public function __construct(private readonly DeviceUptime $uptime) {}
+
     public function index()
     {
-        // Kelompokkan data per unit biar gampang ditampilkan per section
-        $groupedData = FingerAccess::orderBy('kode_ruangan')->get()->groupBy('unit');
+        $devices = $this->devices();
+        $payload = $this->buildPayload($devices);
 
-        return view('finger-access.index', compact('groupedData'));
+        return view('finger-access.index', [
+            'units' => $payload['units'],
+            'summary' => $payload['summary'],
+            'lastUpdated' => $payload['updated_at'],
+            'unitNames' => array_map(static fn (array $unit) => $unit['name'], $payload['units']),
+            'pollInterval' => (int) config('finger.interval', 10),
+        ]);
+    }
+
+    public function data(): JsonResponse
+    {
+        return response()->json($this->buildPayload($this->devices()));
+    }
+
+    public function export(): StreamedResponse
+    {
+        $payload = $this->buildPayload($this->devices());
+
+        $filename = 'monitoring-finger-access-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function () use ($payload) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'unit',
+                'kode_ruangan',
+                'nama_ruangan',
+                'ip_address',
+                'status',
+                'last_checked_at',
+                'uptime_24h',
+            ]);
+
+            foreach ($payload['units'] as $unit) {
+                foreach ($unit['devices'] as $device) {
+                    fputcsv($handle, [
+                        $unit['name'],
+                        $device['kode_ruangan'],
+                        $device['nama_ruangan'],
+                        $device['ip_address'],
+                        $device['status'],
+                        $device['last_checked_at'],
+                        $device['uptime_24h'],
+                    ]);
+                }
+            }
+
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * @return Collection<int, FingerAccess>
+     */
+    private function devices(): Collection
+    {
+        return FingerAccess::query()
+            ->orderBy('unit')
+            ->orderBy('kode_ruangan')
+            ->get();
+    }
+
+    /**
+     * @param  Collection<int, FingerAccess>  $devices
+     * @return array<string, mixed>
+     */
+    private function buildPayload(Collection $devices): array
+    {
+        $uptimes = $this->uptime->percentages($devices, (int) config('finger.uptime_hours', 24));
+
+        $summary = [
+            'total' => $devices->count(),
+            'online' => 0,
+            'offline' => 0,
+            'unknown' => 0,
+        ];
+
+        $units = [];
+
+        foreach ($devices->groupBy('unit') as $unitName => $unitDevices) {
+            $rows = [];
+
+            foreach ($unitDevices as $device) {
+                $status = $device->status ?: 'unknown';
+
+                if (isset($summary[$status])) {
+                    $summary[$status]++;
+                }
+
+                $rows[] = [
+                    'kode_ruangan' => $device->kode_ruangan,
+                    'nama_ruangan' => $device->nama_ruangan,
+                    'ip_address' => $device->ip_address,
+                    'status' => $status,
+                    'last_checked_at' => $device->last_checked_at?->format('Y-m-d H:i:s'),
+                    'uptime_24h' => $uptimes[$device->getKey()] ?? null,
+                ];
+            }
+
+            $units[] = [
+                'name' => (string) $unitName,
+                'devices' => $rows,
+            ];
+        }
+
+        return [
+            'updated_at' => $devices->max('last_checked_at')?->format('d-m-Y H:i:s'),
+            'summary' => $summary,
+            'units' => $units,
+        ];
     }
 }

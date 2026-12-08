@@ -132,7 +132,7 @@ komponen yang harus dipasang, dikonfigurasi, dan bisa rusak — tanpa menambah a
 Penting agar tidak salah paham:
 
 - **Yang dipantau** = **perangkat finger access** — mesin absensi ZKTeco tertanam di dinding
-  ruangan (`192.168.202.23`, dst.). Perangkat ini melayani port TCP kecil, tetapi **bukan
+  ruangan (`<ip-perangkat>`, dst.). Perangkat ini melayani port TCP kecil, tetapi **bukan
   server** dalam arti komputer.
 - **"Server" aplikasi ini** = nginx (web), PHP-FPM (aplikasi), MySQL (database), dan worker
   (pengecek). **Worker** itulah yang berperan sebagai "monitoring agent".
@@ -145,8 +145,8 @@ Metode yang dipakai aplikasi **sama persis** dengan perintah biasa ini, jadi has
 dicek tangan kapan saja dari server:
 
 ```bash
-nc -vz 192.168.202.23 4370      # atau:
-telnet 192.168.202.23 4370
+nc -vz <ip-perangkat> 4370      # atau:
+telnet <ip-perangkat> 4370
 ```
 
 Berhasil tersambung = aplikasi akan menampilkan ONLINE. Ditolak/timeout = OFFLINE.

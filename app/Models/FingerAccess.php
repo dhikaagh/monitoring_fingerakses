@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FingerAccess extends Model
 {
@@ -14,4 +15,16 @@ class FingerAccess extends Model
         'status',
         'last_checked_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'last_checked_at' => 'datetime',
+        ];
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(FingerAccessLog::class);
+    }
 }

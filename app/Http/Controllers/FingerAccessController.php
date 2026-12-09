@@ -47,7 +47,9 @@ class FingerAccessController extends Controller
 
         return response()->stream(function () use ($streamSeconds, $interval) {
             // Buffer PHP harus mati agar tiap event langsung sampai ke browser.
-            // Harness test memakai buffer sendiri. Buffer itu tidak boleh dimatikan.
+            // Saat test, PHPUnit memakai buffer untuk menangkap output. Buffer itu
+            // tidak boleh dimatikan, karena harness akan kehilangan hasilnya.
+            // Jadi pembersihan buffer hanya berjalan di luar test.
             if (! app()->runningUnitTests()) {
                 while (ob_get_level() > 0) {
                     @ob_end_flush();

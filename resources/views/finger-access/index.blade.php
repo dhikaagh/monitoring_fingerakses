@@ -589,7 +589,9 @@
         });
 
         stream.addEventListener('close', function () {
-            // Server menutup stream setelah N detik. Sambung ulang sendiri setelah jeda.
+            // Server menutup stream setelah N detik. Ini penutupan normal, bukan kegagalan.
+            // Sambung ulang sendiri setelah jeda, dan jangan hitung sebagai error.
+            streamErrors = 0;
             closeStream();
             window.setTimeout(connectStream, 1000);
         });

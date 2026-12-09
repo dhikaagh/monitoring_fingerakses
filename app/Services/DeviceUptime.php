@@ -79,4 +79,124 @@ class DeviceUptime
 
         return $results;
     }
+
+    /**
+     * Hitung persentase uptime per hari untuk tiap perangkat.
+     *
+     * Hasil berisi tepat $days entri per perangkat, urut lama ke baru.
+     * Nilai null berarti belum ada log yang menutupi hari itu.
+     *
+     * @param  Collection<int, FingerAccess>  $devices
+     * @return array<int, array<string, int|null>> [deviceId => ['YYYY-MM-DD' => persen|null]]
+     */
+    public function dailyPercentages(Collection $devices, int $days = 7): array
+    {
+        if ($devices->isEmpty()) {
+            return [];
+        }
+
+        $days = max(1, $days);
+
+        $now = now();
+        $nowTs = $now->getTimestamp();
+        $windowStart = $now->copy()->startOfDay()->subDays($days - 1);
+
+        // Batas tiap hari, urut lama ke baru.
+        // Hari berjalan berakhir di now(), bukan di 23:59.
+        $dayRanges = [];
+
+        for ($index = 0; $index < $days; $index++) {
+            $dayStart = $windowStart->copy()->addDays($index);
+            $dayRanges[$dayStart->format('Y-m-d')] = [
+                $dayStart->getTimestamp(),
+                min($dayStart->copy()->endOfDay()->getTimestamp(), $nowTs),
+            ];
+        }
+
+        $emptyHistory = array_fill_keys(array_keys($dayRanges), null);
+
+        $logs = FingerAccessLog::query()
+            ->whereIn('finger_access_id', $devices->pluck('id'))
+            ->where('checked_at', '>=', $windowStart)
+            ->orderBy('checked_at')
+            ->orderBy('id')
+            ->get(['finger_access_id', 'status', 'checked_at'])
+            ->groupBy('finger_access_id');
+
+        $results = [];
+
+        foreach ($devices as $device) {
+            $deviceLogs = $logs->get($device->getKey())?->values();
+
+            if ($deviceLogs === null || $deviceLogs->isEmpty()) {
+                $results[$device->getKey()] = $emptyHistory;
+
+                continue;
+            }
+
+            // Status baru diketahui mulai log pertama di dalam jendela.
+            // Hari sebelum log pertama tidak punya data, jadi nilainya null.
+            $coveredTs = min($deviceLogs->first()->checked_at->getTimestamp(), $nowTs);
+
+            // Bangun segmen status perangkat sekali, lalu potong ke batas hari.
+            $segments = [];
+            $lastIndex = $deviceLogs->count() - 1;
+            $cursor = $coveredTs;
+
+            foreach ($deviceLogs as $index => $log) {
+                $logTs = $log->checked_at->getTimestamp();
+                $nextTs = $index === $lastIndex
+                    ? $nowTs
+                    : min($deviceLogs[$index + 1]->checked_at->getTimestamp(), $nowTs);
+
+                $segmentStart = max($cursor, $logTs);
+                $segmentEnd = max($segmentStart, $nextTs);
+
+                if ($segmentEnd > $segmentStart) {
+                    $segments[] = [$segmentStart, $segmentEnd, $log->status === 'online'];
+                }
+
+                $cursor = $segmentEnd;
+
+                if ($cursor >= $nowTs) {
+                    break;
+                }
+            }
+
+            $history = [];
+
+            foreach ($dayRanges as $date => [$dayStartTs, $dayEndTs]) {
+                $dayStartTs = max($dayStartTs, $coveredTs);
+                $totalSeconds = $dayEndTs - $dayStartTs;
+
+                if ($totalSeconds <= 0) {
+                    $history[$date] = null;
+
+                    continue;
+                }
+
+                $onlineSeconds = 0;
+
+                foreach ($segments as [$segmentStart, $segmentEnd, $isOnline]) {
+                    if (! $isOnline) {
+                        continue;
+                    }
+
+                    $overlap = min($segmentEnd, $dayEndTs) - max($segmentStart, $dayStartTs);
+
+                    if ($overlap > 0) {
+                        $onlineSeconds += $overlap;
+                    }
+                }
+
+                $percent = (int) round($onlineSeconds / $totalSeconds * 100);
+
+                $history[$date] = max(0, min(100, $percent));
+            }
+
+            $results[$device->getKey()] = $history;
+        }
+
+        return $results;
+    }
 }

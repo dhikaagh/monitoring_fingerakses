@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\FingerAccess;
 use App\Services\DeviceUptime;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -87,6 +88,9 @@ class FingerAccessController extends Controller
     {
         $uptimes = $this->uptime->percentages($devices, (int) config('finger.uptime_hours', 24));
 
+        $historyDays = max(1, (int) config('finger.history_days', 7));
+        $histories = $this->uptime->dailyPercentages($devices, $historyDays);
+
         $summary = [
             'total' => $devices->count(),
             'online' => 0,
@@ -106,6 +110,16 @@ class FingerAccessController extends Controller
                     $summary[$status]++;
                 }
 
+                $history = [];
+
+                foreach ($histories[$device->getKey()] ?? [] as $date => $percent) {
+                    $history[] = [
+                        'date' => $date,
+                        'label' => Carbon::parse($date)->format('d/m'),
+                        'percent' => $percent,
+                    ];
+                }
+
                 $rows[] = [
                     'kode_ruangan' => $device->kode_ruangan,
                     'nama_ruangan' => $device->nama_ruangan,
@@ -113,6 +127,7 @@ class FingerAccessController extends Controller
                     'status' => $status,
                     'last_checked_at' => $device->last_checked_at?->format('Y-m-d H:i:s'),
                     'uptime_24h' => $uptimes[$device->getKey()] ?? null,
+                    'history' => $history,
                 ];
             }
 
@@ -125,6 +140,7 @@ class FingerAccessController extends Controller
         return [
             'updated_at' => $devices->max('last_checked_at')?->format('d-m-Y H:i:s'),
             'summary' => $summary,
+            'history_days' => $historyDays,
             'units' => $units,
         ];
     }

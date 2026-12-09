@@ -11,7 +11,7 @@ class PruneFingerAccessLogs extends Command
         {--days= : Masa simpan log dalam hari. Menimpa config finger.log_retention_days.}
         {--dry-run : Hanya laporkan jumlah baris yang akan dihapus.}';
 
-    protected $description = 'Hapus log finger access yang lebih tua dari masa simpan';
+    protected $description = 'Hapus log transisi finger access yang lebih tua dari masa simpan';
 
     // Jumlah baris per iterasi hapus. Batch kecil mencegah tabel terkunci lama.
     private const BATCH_SIZE = 1000;
@@ -27,7 +27,7 @@ class PruneFingerAccessLogs extends Command
 
         // Log terakhir tiap perangkat selalu disimpan.
         // finger:check memakai log terakhir untuk tahu status sebelumnya.
-        // Bila semua log perangkat hilang, uptime perangkat itu rusak lebih lama.
+        // Bila semua log perangkat hilang, uptime perangkat itu salah lebih lama.
         $protectedIds = FingerAccessLog::query()
             ->groupBy('finger_access_id')
             ->selectRaw('max(id) as id')

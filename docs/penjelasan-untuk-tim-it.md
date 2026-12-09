@@ -30,9 +30,10 @@ offline, serta kolom **uptime 24 jam**. Halaman memperbarui diri otomatis setiap
 | 4 | **JavaScript vanilla** | — | Kode kecil di halaman untuk mengambil data status tiap 10 detik. Tanpa library JS. |
 | 5 | **CSS vanilla** | — | Tampilan ditulis langsung di file view, tanpa framework CSS. |
 
-Catatan penting soal **Tailwind**: Tailwind terpasang di `package.json` tetapi **tidak dipakai**
-di halaman dashboard. Itu sisa template bawaan Laravel. Halaman dashboard (`resources/views/finger-access/index.blade.php`)
-memakai CSS biasa yang ditulis langsung. Jadi Tailwind **tidak** perlu disebut sebagai bagian UI.
+Catatan penting soal **Tailwind**: Tailwind pernah terpasang di `package.json` sebagai sisa
+template bawaan Laravel, dan sekarang sudah **dihapus**. Halaman dashboard
+(`resources/views/finger-access/index.blade.php`) memakai CSS biasa yang ditulis langsung.
+Jadi Tailwind **tidak** perlu disebut sebagai bagian UI.
 
 Dependency langsung di `composer.json` hanya dua:
 

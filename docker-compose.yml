@@ -1,3 +1,27 @@
+# Nilai environment yang dipakai bersama oleh app, worker, dan scheduler.
+# APP_ENV dan APP_DEBUG sengaja ditulis tetap. Nilai dari .env tidak dipakai,
+# supaya .env.example tetap aman untuk pengembangan lokal (APP_DEBUG=true).
+# Nyalakan debug di container hanya lewat file ini, jangan lewat .env.
+x-app-environment: &app-environment
+  APP_NAME: Monitoring Finger Akses Unit 2
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?APP_KEY belum di-set. Jalankan "php artisan key:generate --show" lalu isi APP_KEY di .env}
+  APP_URL: ${APP_URL:-http://localhost:8000}
+  APP_LOCALE: id
+  APP_FALLBACK_LOCALE: en
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: 3306
+  DB_DATABASE: ${DB_DATABASE:-fingerakses}
+  DB_USERNAME: ${DB_USERNAME:-fingerakses}
+  DB_PASSWORD: ${DB_PASSWORD:-fingerakses}
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+
 services:
   app:
     build:
@@ -6,24 +30,7 @@ services:
     image: monitoring-fingerakses-app
     restart: unless-stopped
     environment:
-      APP_NAME: Monitoring Finger Akses Unit 2
-      APP_ENV: ${APP_ENV:-production}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_KEY: ${APP_KEY:?APP_KEY belum di-set. Jalankan "php artisan key:generate --show" lalu isi APP_KEY di .env}
-      APP_URL: ${APP_URL:-http://localhost:8000}
-      APP_LOCALE: id
-      APP_FALLBACK_LOCALE: en
-      LOG_CHANNEL: stderr
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-fingerakses}
-      DB_USERNAME: ${DB_USERNAME:-fingerakses}
-      DB_PASSWORD: ${DB_PASSWORD:-fingerakses}
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
+      <<: *app-environment
       FINGER_CHECK_METHOD: ${FINGER_CHECK_METHOD:-tcp}
       FINGER_DEVICE_PORT: ${FINGER_DEVICE_PORT:-4370}
       FINGER_CHECK_TIMEOUT: ${FINGER_CHECK_TIMEOUT:-2}
@@ -53,22 +60,7 @@ services:
     restart: unless-stopped
     command: php artisan finger:watch
     environment:
-      APP_NAME: Monitoring Finger Akses Unit 2
-      APP_ENV: ${APP_ENV:-production}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_KEY: ${APP_KEY:?APP_KEY belum di-set. Jalankan "php artisan key:generate --show" lalu isi APP_KEY di .env}
-      APP_URL: ${APP_URL:-http://localhost:8000}
-      LOG_CHANNEL: stderr
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-fingerakses}
-      DB_USERNAME: ${DB_USERNAME:-fingerakses}
-      DB_PASSWORD: ${DB_PASSWORD:-fingerakses}
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
+      <<: *app-environment
       FINGER_CHECK_METHOD: ${FINGER_CHECK_METHOD:-tcp}
       FINGER_DEVICE_PORT: ${FINGER_DEVICE_PORT:-4370}
       FINGER_CHECK_TIMEOUT: ${FINGER_CHECK_TIMEOUT:-2}
@@ -80,7 +72,7 @@ services:
         condition: service_healthy
 
   # Menjalankan scheduler harian, termasuk finger:prune-logs.
-  # Tanpa service ini, pruning log tidak pernah berjalan di deployment Docker.
+  # Tanpa service ini, log lama tidak pernah dihapus di deployment Docker.
   scheduler:
     build:
       context: .
@@ -89,22 +81,7 @@ services:
     restart: unless-stopped
     command: php artisan schedule:work
     environment:
-      APP_NAME: Monitoring Finger Akses Unit 2
-      APP_ENV: ${APP_ENV:-production}
-      APP_DEBUG: ${APP_DEBUG:-false}
-      APP_KEY: ${APP_KEY:?APP_KEY belum di-set. Jalankan "php artisan key:generate --show" lalu isi APP_KEY di .env}
-      APP_URL: ${APP_URL:-http://localhost:8000}
-      LOG_CHANNEL: stderr
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_DATABASE: ${DB_DATABASE:-fingerakses}
-      DB_USERNAME: ${DB_USERNAME:-fingerakses}
-      DB_PASSWORD: ${DB_PASSWORD:-fingerakses}
-      SESSION_DRIVER: database
-      CACHE_STORE: database
-      QUEUE_CONNECTION: database
+      <<: *app-environment
       FINGER_UPTIME_HOURS: ${FINGER_UPTIME_HOURS:-24}
       FINGER_LOG_RETENTION_DAYS: ${FINGER_LOG_RETENTION_DAYS:-30}
       # Cek status tetap dijalankan worker, jadi scheduler tidak ikut.

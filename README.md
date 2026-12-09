@@ -108,7 +108,7 @@ Pada Docker, container `scheduler` sudah menjalankan `schedule:work`.
 ## Retensi log
 
 Tabel `finger_access_logs` hanya menyimpan **transisi status**, bukan setiap
-siklus pengecekan. Tanpa pembersihan, tabel ini tumbuh terus.
+siklus pengecekan. Tanpa penghapusan log lama, tabel ini tumbuh terus.
 
 ```bash
 php artisan finger:prune-logs              # hapus log lebih tua dari batas
@@ -156,7 +156,10 @@ berdasarkan `ip_address` (`updateOrCreate`), jadi aman dijalankan berulang.
   Docker sudah menyertakan `iputils` (`ping`).
 - Dashboard melakukan polling ke `/finger-access/data`; tidak butuh Node.js.
 - Container `scheduler` menjalankan `php artisan schedule:work`. Service ini yang
-  membersihkan log lama tiap hari. Tanpa service ini, pruning tidak berjalan.
+  menghapus log lama tiap hari. Tanpa service ini, log lama tidak dihapus.
+- Bila hanya menjalankan sebagian service, sertakan `scheduler` bersama `worker`.
+  Perintah `docker compose up` menjalankan semua service, jadi kasus ini hanya
+  terjadi bila service dijalankan satu per satu.
 - Export CSV tersedia di tombol **Export CSV** (`/finger-access/export`).
 
 ## Troubleshooting

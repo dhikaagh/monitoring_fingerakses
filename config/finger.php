@@ -18,7 +18,8 @@ return [
 
     // Masa simpan log finger_access_logs, dalam hari.
     // Nilai ini tidak boleh lebih pendek dari jendela uptime.
-    // Command finger:prune-logs menaikkan nilai ini secara otomatis bila terlalu pendek.
+    // Command finger:prune-logs memakai batas yang lebih tinggi bila nilai ini terlalu pendek.
+    // Nilai di file ini tidak berubah saat command berjalan.
     'log_retention_days' => (int) env('FINGER_LOG_RETENTION_DAYS', 30),
 
     // Aktifkan scheduler finger:check tiap menit (untuk deployment tanpa worker).

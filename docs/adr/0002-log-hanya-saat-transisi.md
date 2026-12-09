@@ -24,3 +24,7 @@ baris berikutnya, dan baris terakhir berlaku sampai waktu sekarang.
 - Uptime tetap akurat, karena segmen waktu merekonstruksi seluruh rentang.
 - Siklus tanpa transisi tidak meninggalkan jejak. "Perangkat dicek kapan terakhir" hanya
   tersimpan di kolom `last_checked_at`, bukan di log.
+
+Bila log terakhir berada **sebelum** jendela uptime, log itu tetap dipakai sebagai status
+awal jendela. Tanpa aturan ini, perangkat yang stabil tampil tanpa nilai uptime, karena
+tidak punya log di dalam jendela.

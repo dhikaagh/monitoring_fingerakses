@@ -230,7 +230,7 @@
             background: var(--green);
         }
 
-        /* Hari di bawah 95 persen dianggap bermasalah. */
+        /* Hari di bawah batas uptime sehat dianggap bermasalah. */
         .uptime-bar.is-offline { background: var(--red); }
 
         /* Hari tanpa data tampil abu-abu setinggi penuh. */
@@ -337,7 +337,7 @@
                                                     $percent = $day['percent'];
                                                     $barClass = $percent === null
                                                         ? 'is-null'
-                                                        : ($percent >= 95 ? '' : 'is-offline');
+                                                        : ($percent >= $uptimeThreshold ? '' : 'is-offline');
                                                     $barLabel = $percent === null ? '-' : $percent.'%';
                                                 @endphp
                                                 <div class="uptime-bar {{ $barClass }}"
@@ -366,6 +366,8 @@
     'use strict';
 
     var pollInterval = {{ (int) $pollInterval }};
+    // Satu sumber angka untuk Blade dan JavaScript. Batas ini yang menentukan warna batang.
+    var uptimeThreshold = {{ (int) $uptimeThreshold }};
     var dataUrl = @json(route('finger-access.data'));
 
     var unitSections = document.getElementById('unit-sections');
@@ -414,7 +416,7 @@
             var percent = day.percent === null || day.percent === undefined
                 ? null
                 : Math.max(0, Math.min(100, Math.round(day.percent)));
-            var barClass = percent === null ? 'is-null' : (percent >= 95 ? '' : 'is-offline');
+            var barClass = percent === null ? 'is-null' : (percent >= uptimeThreshold ? '' : 'is-offline');
             var barLabel = percent === null ? '-' : percent + '%';
             var style = percent === null ? '' : ' style="height: ' + Math.max(2, percent) + '%"';
 

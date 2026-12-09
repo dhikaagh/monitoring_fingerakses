@@ -122,7 +122,9 @@ class UptimeHistoryTest extends TestCase
             ->assertJsonPath('units.0.devices.0.history.5.date', '2026-12-07')
             ->assertJsonPath('units.0.devices.0.history.5.label', '07/12')
             ->assertJsonPath('units.0.devices.0.history.5.percent', 50)
-            ->assertJsonPath('units.0.devices.0.uptime_24h', 0);
+            // Jendela 24 jam mulai 07-12 10:00. Perangkat masih online sampai 12:00,
+            // jadi uptime 2 dari 24 jam = 8 persen.
+            ->assertJsonPath('units.0.devices.0.uptime_24h', 8);
     }
 
     public function test_halaman_index_merender_strip_batang_harian(): void

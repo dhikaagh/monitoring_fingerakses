@@ -24,6 +24,8 @@ class FingerAccessController extends Controller
             'lastUpdated' => $payload['updated_at'],
             'unitNames' => array_map(static fn (array $unit) => $unit['name'], $payload['units']),
             'pollInterval' => (int) config('finger.interval', 10),
+            // Batas uptime sehat untuk warna batang harian. Di bawah nilai ini, batang berwarna merah.
+            'uptimeThreshold' => 95,
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\FingerAccess;
 use App\Models\FingerAccessLog;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -37,6 +38,11 @@ class DeviceUptime
             ->get(['finger_access_id', 'status', 'checked_at'])
             ->groupBy('finger_access_id');
 
+        // Status di awal jendela bisa berasal dari log sebelum jendela.
+        // Log hanya ditulis saat status berubah, jadi perangkat yang stabil
+        // tidak punya log di dalam jendela. Ambil log terakhir sebelum jendela.
+        $carryOver = $this->latestBefore($devices, $windowStart);
+
         $nowTs = $now->getTimestamp();
         $startTs = $windowStart->getTimestamp();
         $totalSeconds = $nowTs - $startTs;
@@ -44,9 +50,12 @@ class DeviceUptime
         $results = [];
 
         foreach ($devices as $device) {
-            $deviceLogs = $logs->get($device->getKey());
+            $deviceLogs = $this->deviceLogs(
+                $logs->get($device->getKey()),
+                $carryOver->get($device->getKey())
+            );
 
-            if ($deviceLogs === null || $deviceLogs->isEmpty() || $totalSeconds <= 0) {
+            if ($deviceLogs->isEmpty() || $totalSeconds <= 0) {
                 $results[$device->getKey()] = null;
 
                 continue;
@@ -123,20 +132,27 @@ class DeviceUptime
             ->get(['finger_access_id', 'status', 'checked_at'])
             ->groupBy('finger_access_id');
 
+        $carryOver = $this->latestBefore($devices, $windowStart);
+
         $results = [];
 
         foreach ($devices as $device) {
-            $deviceLogs = $logs->get($device->getKey())?->values();
+            $inWindow = $logs->get($device->getKey())?->values();
+            $carry = $carryOver->get($device->getKey());
 
-            if ($deviceLogs === null || $deviceLogs->isEmpty()) {
+            $deviceLogs = $this->deviceLogs($inWindow, $carry);
+
+            if ($deviceLogs->isEmpty()) {
                 $results[$device->getKey()] = $emptyHistory;
 
                 continue;
             }
 
             // Status baru diketahui mulai log pertama di dalam jendela.
-            // Hari sebelum log pertama tidak punya data, jadi nilainya null.
-            $coveredTs = min($deviceLogs->first()->checked_at->getTimestamp(), $nowTs);
+            // Bila ada log sebelum jendela, status sudah diketahui sejak awal jendela.
+            $coveredTs = $carry !== null
+                ? $windowStart->getTimestamp()
+                : min($deviceLogs->first()->checked_at->getTimestamp(), $nowTs);
 
             // Bangun segmen status perangkat sekali, lalu potong ke batas hari.
             $segments = [];
@@ -198,5 +214,46 @@ class DeviceUptime
         }
 
         return $results;
+    }
+
+    /**
+     * Ambil log terakhir tiap perangkat yang lebih tua dari batas waktu.
+     *
+     * Log ini menentukan status perangkat di awal jendela.
+     *
+     * @param  Collection<int, FingerAccess>  $devices
+     * @return Collection<int, FingerAccessLog>
+     */
+    private function latestBefore(Collection $devices, Carbon $before): Collection
+    {
+        return FingerAccessLog::query()
+            ->whereIn('finger_access_id', $devices->pluck('id'))
+            ->where('checked_at', '<', $before)
+            ->orderByDesc('checked_at')
+            ->orderByDesc('id')
+            ->get(['finger_access_id', 'status', 'checked_at'])
+            ->unique('finger_access_id')
+            ->keyBy('finger_access_id');
+    }
+
+    /**
+     * Gabungkan log sebelum jendela dengan log di dalam jendela.
+     *
+     * @param  Collection<int, FingerAccessLog>|null  $inWindow
+     * @return Collection<int, FingerAccessLog>
+     */
+    private function deviceLogs(?Collection $inWindow, ?FingerAccessLog $carry): Collection
+    {
+        $logs = collect();
+
+        if ($carry !== null) {
+            $logs->push($carry);
+        }
+
+        if ($inWindow !== null && $inWindow->isNotEmpty()) {
+            $logs = $logs->concat($inWindow)->values();
+        }
+
+        return $logs;
     }
 }

@@ -12,3 +12,6 @@ Artisan::command('inspire', function () {
 if (config('finger.schedule_enabled')) {
     Schedule::command('finger:check')->everyMinute()->withoutOverlapping();
 }
+
+// Hapus log lama setiap hari. Tanpa ini, tabel log tumbuh tanpa batas.
+Schedule::command('finger:prune-logs')->dailyAt('02:00')->withoutOverlapping();

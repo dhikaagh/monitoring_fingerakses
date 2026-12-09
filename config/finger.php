@@ -16,6 +16,11 @@ return [
     // Rentang perhitungan kolom uptime, dalam jam.
     'uptime_hours' => (int) env('FINGER_UPTIME_HOURS', 24),
 
+    // Masa simpan log finger_access_logs, dalam hari.
+    // Nilai ini tidak boleh lebih pendek dari jendela uptime.
+    // Command finger:prune-logs menaikkan nilai ini secara otomatis bila terlalu pendek.
+    'log_retention_days' => (int) env('FINGER_LOG_RETENTION_DAYS', 30),
+
     // Aktifkan scheduler finger:check tiap menit (untuk deployment tanpa worker).
     'schedule_enabled' => (bool) env('FINGER_SCHEDULE_ENABLED', false),
 ];

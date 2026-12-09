@@ -3,7 +3,7 @@
 Sistem monitoring presensi fingerprint berbasis web untuk **PT Sanbe Farma Unit 2**.
 Aplikasi ini menampilkan status **ONLINE/OFFLINE** setiap perangkat finger access
 (sekitar 60 unit di ruangan pabrik, jaringan `192.168.202.x`, port TCP `4370`)
-dan memperbarui dashboard secara near real time (polling default 10 detik).
+dan memperbarui dashboard secara near real time (SSE, fallback polling 10 detik).
 
 Status ditentukan dengan **TCP connect ke port 4370** (bukan ICMP), karena port
 tersebut memang port layanan perangkat ZKTeco. Metode ICMP `ping` tetap tersedia
@@ -15,7 +15,7 @@ sebagai fallback lewat `FINGER_CHECK_METHOD=ping`.
 ## Arsitektur
 
 ```
-Browser (dashboard, polling JSON 10 detik)
+Browser (dashboard, SSE /finger-access/stream)
         |
         v
    nginx (container "web", port 8000)
@@ -93,7 +93,8 @@ php artisan finger:watch      # terminal lain: loop pengecekan
 | `FINGER_CHECK_METHOD` | `tcp` | `tcp` = connect port 4370, `ping` = ICMP fallback |
 | `FINGER_DEVICE_PORT` | `4370` | Port TCP perangkat finger access |
 | `FINGER_CHECK_TIMEOUT` | `2` | Batas waktu total satu batch pengecekan (detik) |
-| `FINGER_CHECK_INTERVAL` | `10` | Jeda pengecekan worker & polling dashboard (detik) |
+| `FINGER_CHECK_INTERVAL` | `10` | Jeda pengecekan worker & interval fallback polling (detik) |
+| `FINGER_STREAM_SECONDS` | `60` | Umur satu koneksi SSE sebelum ditutup dan disambung ulang (detik) |
 | `FINGER_UPTIME_HOURS` | `24` | Rentang perhitungan kolom uptime (jam) |
 | `FINGER_LOG_RETENTION_DAYS` | `30` | Masa simpan log transisi (hari). Dipakai `finger:prune-logs` |
 | `FINGER_SCHEDULE_ENABLED` | `false` | `true` = `finger:check` tiap menit lewat scheduler (tanpa worker container) |
@@ -154,7 +155,11 @@ berdasarkan `ip_address` (`updateOrCreate`), jadi aman dijalankan berulang.
   VLAN).
 - Bila suatu saat ICMP yang dipakai, set `FINGER_CHECK_METHOD=ping`; image
   Docker sudah menyertakan `iputils` (`ping`).
-- Dashboard melakukan polling ke `/finger-access/data`; tidak butuh Node.js.
+- Dashboard menerima status lewat **SSE** (`/finger-access/stream`). Bila SSE gagal dua kali,
+  dashboard kembali ke polling `/finger-access/data`. Tidak butuh Node.js.
+- Setiap koneksi SSE menahan satu worker php-fpm. Image Docker sudah menaikkan
+  `pm.max_children` ke 25. Naikkan lagi bila jumlah layar dashboard bertambah.
+- Bila dashboard di belakang reverse proxy lain, matikan buffering untuk `/finger-access/stream`.
 - Container `scheduler` menjalankan `php artisan schedule:work`. Service ini yang
   menghapus log lama tiap hari. Tanpa service ini, log lama tidak dihapus.
 - Bila hanya menjalankan sebagian service, sertakan `scheduler` bersama `worker`.
@@ -182,10 +187,9 @@ berdasarkan `ip_address` (`updateOrCreate`), jadi aman dijalankan berulang.
 
 ## Roadmap
 
-- Update status real time via SSE/WebSocket (bukan polling).
-- Riwayat status lebih panjang + grafik uptime harian/mingguan.
 - Notifikasi WhatsApp/Telegram saat perangkat OFFLINE lebih dari N menit.
 - Import data perangkat langsung dari file export perangkat.
+- Autentikasi dashboard (lihat issue #6 di tracker).
 
 ## Testing
 

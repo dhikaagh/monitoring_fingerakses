@@ -95,10 +95,35 @@ php artisan finger:watch      # terminal lain: loop pengecekan
 | `FINGER_CHECK_TIMEOUT` | `2` | Batas waktu total satu batch pengecekan (detik) |
 | `FINGER_CHECK_INTERVAL` | `10` | Jeda pengecekan worker & polling dashboard (detik) |
 | `FINGER_UPTIME_HOURS` | `24` | Rentang perhitungan kolom uptime (jam) |
+| `FINGER_LOG_RETENTION_DAYS` | `30` | Masa simpan log transisi (hari). Dipakai `finger:prune-logs` |
 | `FINGER_SCHEDULE_ENABLED` | `false` | `true` = `finger:check` tiap menit lewat scheduler (tanpa worker container) |
 
-Bila memakai scheduler, jalankan `php artisan schedule:work` (atau cron
-`* * * * * php artisan schedule:run`).
+Scheduler menjalankan `finger:prune-logs` setiap hari pukul 02:00. Jalankan
+`php artisan schedule:work` (atau cron `* * * * * php artisan schedule:run`).
+Bila `FINGER_SCHEDULE_ENABLED=true`, scheduler juga menjalankan `finger:check`
+tiap menit, sehingga worker container tidak diperlukan.
+
+Pada Docker, container `scheduler` sudah menjalankan `schedule:work`.
+
+## Retensi log
+
+Tabel `finger_access_logs` hanya menyimpan **transisi status**, bukan setiap
+siklus pengecekan. Tanpa pembersihan, tabel ini tumbuh terus.
+
+```bash
+php artisan finger:prune-logs              # hapus log lebih tua dari batas
+php artisan finger:prune-logs --days=90    # timpa masa simpan
+php artisan finger:prune-logs --dry-run    # hitung saja, tanpa menghapus
+```
+
+- Masa simpan diatur `FINGER_LOG_RETENTION_DAYS` (default 30 hari).
+- Retensi tidak boleh lebih pendek dari jendela uptime. Command menaikkan batas
+  otomatis bila nilainya terlalu kecil.
+- Log terakhir tiap perangkat selalu disimpan, karena `finger:check` memakainya
+  untuk menentukan status sebelumnya.
+- Penghapusan berjalan per 1000 baris agar tabel tidak terkunci lama.
+- Jadwal harian ada di `routes/console.php` (02:00) dan berjalan lewat
+  container `scheduler`.
 
 ## Import daftar perangkat dari CSV
 
@@ -129,7 +154,9 @@ berdasarkan `ip_address` (`updateOrCreate`), jadi aman dijalankan berulang.
   VLAN).
 - Bila suatu saat ICMP yang dipakai, set `FINGER_CHECK_METHOD=ping`; image
   Docker sudah menyertakan `iputils` (`ping`).
-- Dashboard melakukan polling ke `/finger-access/data`; tidak butuh Node/Vite.
+- Dashboard melakukan polling ke `/finger-access/data`; tidak butuh Node.js.
+- Container `scheduler` menjalankan `php artisan schedule:work`. Service ini yang
+  membersihkan log lama tiap hari. Tanpa service ini, pruning tidak berjalan.
 - Export CSV tersedia di tombol **Export CSV** (`/finger-access/export`).
 
 ## Troubleshooting
@@ -163,3 +190,6 @@ berdasarkan `ip_address` (`updateOrCreate`), jadi aman dijalankan berulang.
 php artisan test
 ./vendor/bin/pint
 ```
+
+Test berjalan otomatis di GitHub Actions pada setiap push dan pull request
+(`.github/workflows/tests.yml`, PHP 8.3).

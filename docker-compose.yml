@@ -79,6 +79,40 @@ services:
       db:
         condition: service_healthy
 
+  # Menjalankan scheduler harian, termasuk finger:prune-logs.
+  # Tanpa service ini, pruning log tidak pernah berjalan di deployment Docker.
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: monitoring-fingerakses-app
+    restart: unless-stopped
+    command: php artisan schedule:work
+    environment:
+      APP_NAME: Monitoring Finger Akses Unit 2
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?APP_KEY belum di-set. Jalankan "php artisan key:generate --show" lalu isi APP_KEY di .env}
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-fingerakses}
+      DB_USERNAME: ${DB_USERNAME:-fingerakses}
+      DB_PASSWORD: ${DB_PASSWORD:-fingerakses}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FINGER_UPTIME_HOURS: ${FINGER_UPTIME_HOURS:-24}
+      FINGER_LOG_RETENTION_DAYS: ${FINGER_LOG_RETENTION_DAYS:-30}
+      # Cek status tetap dijalankan worker, jadi scheduler tidak ikut.
+      FINGER_SCHEDULE_ENABLED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     image: mysql:8.4
     restart: unless-stopped

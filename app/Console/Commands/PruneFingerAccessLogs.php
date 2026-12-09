@@ -30,8 +30,8 @@ class PruneFingerAccessLogs extends Command
         // Bila semua log perangkat hilang, uptime perangkat itu rusak lebih lama.
         $protectedIds = FingerAccessLog::query()
             ->groupBy('finger_access_id')
-            ->selectRaw('max(id)')
-            ->pluck('max(id)')
+            ->selectRaw('max(id) as id')
+            ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
 
@@ -67,7 +67,14 @@ class PruneFingerAccessLogs extends Command
                 break;
             }
 
-            $deleted += FingerAccessLog::query()->whereIn('id', $ids)->delete();
+            $deletedNow = FingerAccessLog::query()->whereIn('id', $ids)->delete();
+            $deleted += $deletedNow;
+
+            // Berhenti bila tidak ada baris yang benar-benar terhapus.
+            // Ini mencegah loop tanpa akhir saat delete tidak berpengaruh.
+            if ($deletedNow === 0) {
+                break;
+            }
         } while (count($ids) === self::BATCH_SIZE);
 
         $this->info(sprintf('Selesai. %d baris log dihapus.', $deleted));

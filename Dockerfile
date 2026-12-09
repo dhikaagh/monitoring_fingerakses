@@ -33,6 +33,9 @@ COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
+# Setiap koneksi SSE menahan satu worker php-fpm, jadi batas worker dinaikkan.
+COPY docker/php-fpm-pool.conf /usr/local/etc/php-fpm.d/zz-pool.conf
+
 # Manifest package dari mesin developer bisa berisi dev dependency (mis. Pail).
 # Hapus cache lama lalu generate ulang sesuai vendor produksi.
 RUN rm -f bootstrap/cache/*.php \

@@ -10,8 +10,13 @@ return [
     // Batas waktu total satu batch pengecekan, dalam detik.
     'timeout' => (float) env('FINGER_CHECK_TIMEOUT', 2),
 
-    // Jeda antar pengecekan pada finger:watch dan polling dashboard, dalam detik.
+    // Jeda antar pengecekan pada finger:watch dan jeda antar event SSE dashboard, dalam detik.
     'interval' => (int) env('FINGER_CHECK_INTERVAL', 10),
+
+    // Satu stream SSE ditutup setelah N detik. Browser lalu menyambung ulang sendiri.
+    // Batas ini mencegah satu koneksi menahan worker php-fpm tanpa batas waktu.
+    // Nilai 0 atau kurang membuat stream mengirim satu event lalu menutup diri.
+    'stream_seconds' => (int) env('FINGER_STREAM_SECONDS', 60),
 
     // Rentang perhitungan kolom uptime, dalam jam.
     'uptime_hours' => (int) env('FINGER_UPTIME_HOURS', 24),

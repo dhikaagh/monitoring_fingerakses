@@ -34,6 +34,62 @@ class FingerAccessController extends Controller
         return response()->json($this->buildPayload($this->devices()));
     }
 
+    /**
+     * Kirim status dashboard sebagai Server-Sent Events.
+     *
+     * Satu koneksi ditutup setelah finger.stream_seconds detik.
+     * Browser menyambung ulang sendiri setelah event "close".
+     */
+    public function stream(): StreamedResponse
+    {
+        $streamSeconds = (float) config('finger.stream_seconds', 60);
+        $interval = max(1, (int) config('finger.interval', 10));
+
+        return response()->stream(function () use ($streamSeconds, $interval) {
+            // Buffer PHP harus mati agar tiap event langsung sampai ke browser.
+            // Harness test memakai buffer sendiri. Buffer itu tidak boleh dimatikan.
+            if (! app()->runningUnitTests()) {
+                while (ob_get_level() > 0) {
+                    @ob_end_flush();
+                }
+            }
+
+            @ob_implicit_flush(true);
+
+            $start = microtime(true);
+
+            do {
+                $payload = $this->buildPayload($this->devices());
+
+                echo "event: status\n";
+                echo 'data: '.json_encode($payload)."\n\n";
+
+                flush();
+
+                if (connection_aborted()) {
+                    break;
+                }
+
+                if ($streamSeconds <= 0) {
+                    break;
+                }
+
+                sleep($interval);
+            } while (microtime(true) - $start < $streamSeconds);
+
+            // Event close membuat browser tahu stream selesai dengan rapi.
+            echo "event: close\n";
+            echo "data: {}\n\n";
+
+            flush();
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+            'Connection' => 'keep-alive',
+        ]);
+    }
+
     public function export(): StreamedResponse
     {
         $payload = $this->buildPayload($this->devices());

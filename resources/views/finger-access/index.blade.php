@@ -266,7 +266,7 @@
         </div>
         <div class="live" id="live">
             <span class="dot" aria-hidden="true"></span>
-            <span id="live-text">Memperbarui tiap {{ $pollInterval }} detik</span>
+            <span id="live-text">Menghubungkan...</span>
             <span>&middot;</span>
             <span>Diperbarui: <strong id="last-updated">{{ $lastUpdated ?? '-' }}</strong></span>
         </div>
@@ -368,7 +368,12 @@
     var pollInterval = {{ (int) $pollInterval }};
     // Satu sumber angka untuk Blade dan JavaScript. Batas ini yang menentukan warna batang.
     var uptimeThreshold = {{ (int) $uptimeThreshold }};
-    var dataUrl = @json(route('finger-access.data'));
+    var dataUrl = @json(route('finger-access.data'), JSON_UNESCAPED_SLASHES);
+    var streamUrl = @json(route('finger-access.stream'), JSON_UNESCAPED_SLASHES);
+
+    var stream = null;
+    var streamErrors = 0;
+    var pollTimer = null;
 
     var unitSections = document.getElementById('unit-sections');
     var emptyState = document.getElementById('empty-state');
@@ -507,11 +512,28 @@
         applyFilter();
     }
 
-    function setConnected(connected) {
-        live.classList.toggle('is-disconnected', !connected);
-        liveText.textContent = connected
-            ? 'Memperbarui tiap ' + pollInterval + ' detik'
-            : 'Koneksi terputus, mencoba lagi...';
+    function setLive(state) {
+        live.classList.toggle('is-disconnected', state === 'offline');
+
+        if (state === 'sse') {
+            liveText.textContent = 'Langsung';
+        } else if (state === 'polling') {
+            liveText.textContent = 'Memperbarui tiap ' + pollInterval + ' detik';
+        } else {
+            liveText.textContent = 'Koneksi terputus, mencoba lagi...';
+        }
+    }
+
+    // Satu pintu masuk data: stream SSE dan fallback polling sama-sama lewat sini.
+    function applyPayload(payload) {
+        render(payload);
+    }
+
+    function stopPolling() {
+        if (pollTimer !== null) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
     }
 
     function poll() {
@@ -522,18 +544,72 @@
             if (!response.ok) { throw new Error('HTTP ' + response.status); }
             return response.json();
         }).then(function (payload) {
-            render(payload);
-            setConnected(true);
+            applyPayload(payload);
+            setLive('polling');
         }).catch(function () {
-            setConnected(false);
+            setLive('offline');
         });
+    }
+
+    // Jalur cadangan: dipakai bila SSE gagal dua kali berturut-turut.
+    function startFallbackPolling() {
+        if (pollTimer !== null) { return; }
+
+        poll();
+        pollTimer = setInterval(poll, Math.max(3, pollInterval) * 1000);
+        setLive('polling');
+    }
+
+    function closeStream() {
+        if (stream !== null) {
+            stream.close();
+            stream = null;
+        }
+    }
+
+    function connectStream() {
+        if (typeof EventSource === 'undefined') {
+            startFallbackPolling();
+            return;
+        }
+
+        closeStream();
+        stream = new EventSource(streamUrl);
+
+        stream.addEventListener('status', function (event) {
+            streamErrors = 0;
+            stopPolling();
+            setLive('sse');
+
+            try {
+                applyPayload(JSON.parse(event.data));
+            } catch (err) {
+                // Payload rusak diabaikan. Event berikutnya membawa data baru.
+            }
+        });
+
+        stream.addEventListener('close', function () {
+            // Server menutup stream setelah N detik. Sambung ulang sendiri setelah jeda.
+            closeStream();
+            window.setTimeout(connectStream, 1000);
+        });
+
+        stream.onerror = function () {
+            streamErrors++;
+
+            if (streamErrors < 2) { return; }
+
+            // SSE gagal dua kali. Tutup stream dan pakai jalur cadangan.
+            closeStream();
+            startFallbackPolling();
+        };
     }
 
     searchInput.addEventListener('input', applyFilter);
     unitFilter.addEventListener('change', applyFilter);
 
     applyFilter();
-    setInterval(poll, Math.max(3, pollInterval) * 1000);
+    connectStream();
 })();
 </script>
 </body>

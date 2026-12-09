@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues on `Frmnsyhhh29/monitoring_fingerakses`. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues on `dhikaagh/monitoring_fingerakses`. This is the fork, and it is where every write happens. The upstream repo `Frmnsyhhh29/monitoring_fingerakses` grants read access only. `gh issue create` or `gh issue close` there fails with 403. Use the `gh` CLI for all operations.
 
 ## Conventions
 

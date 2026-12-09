@@ -21,7 +21,7 @@ Aturan inti:
 
 ### Issue tracker
 
-Issues and specs live as GitHub issues on `Frmnsyhhh29/monitoring_fingerakses`, driven with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs live as GitHub issues on `dhikaagh/monitoring_fingerakses`, driven with the `gh` CLI. The upstream repo `Frmnsyhhh29/monitoring_fingerakses` grants read access only, so write there and it fails. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

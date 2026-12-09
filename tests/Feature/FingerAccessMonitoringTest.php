@@ -8,6 +8,7 @@ use App\Services\DeviceStatusChecker;
 use App\Services\DeviceUptime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class FingerAccessMonitoringTest extends TestCase
@@ -167,6 +168,78 @@ class FingerAccessMonitoringTest extends TestCase
             'finger_access_id' => $device->id,
             'status' => 'offline',
         ]);
+    }
+
+    public function test_finger_check_jumlah_query_tidak_tumbuh_per_perangkat(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00:00'));
+
+        $hits = ['finger_accesses' => 0, 'finger_access_logs' => 0];
+        $recording = false;
+
+        DB::listen(function ($query) use (&$hits, &$recording) {
+            if (! $recording) {
+                return;
+            }
+
+            foreach (array_keys($hits) as $table) {
+                if (str_contains($query->sql, $table)) {
+                    $hits[$table]++;
+                }
+            }
+        });
+
+        // Ukur query hanya pada saat command berjalan.
+        $measure = function () use (&$hits, &$recording) {
+            $hits = ['finger_accesses' => 0, 'finger_access_logs' => 0];
+            $recording = true;
+
+            $this->artisan('finger:check')->assertExitCode(0);
+
+            $recording = false;
+
+            return $hits;
+        };
+
+        // Semua perangkat offline, status awal unknown, belum ada log.
+        $this->mock(DeviceStatusChecker::class, function ($mock) {
+            $mock->shouldReceive('checkMany')->andReturnUsing(
+                fn (array $ips) => array_fill_keys($ips, false)
+            );
+        });
+
+        foreach ([1, 2] as $index) {
+            $this->makeDevice([
+                'kode_ruangan' => 'R.'.$index,
+                'ip_address' => '192.168.203.'.$index,
+            ]);
+        }
+
+        $small = $measure();
+
+        foreach ([3, 4, 5, 6, 7, 8] as $index) {
+            $this->makeDevice([
+                'kode_ruangan' => 'R.'.$index,
+                'ip_address' => '192.168.203.'.$index,
+            ]);
+        }
+
+        $large = $measure();
+
+        $message = sprintf(
+            'N=2: accesses=%d, logs=%d. N=8: accesses=%d, logs=%d.',
+            $small['finger_accesses'],
+            $small['finger_access_logs'],
+            $large['finger_accesses'],
+            $large['finger_access_logs']
+        );
+
+        $this->assertSame($small['finger_accesses'], $large['finger_accesses'], 'Jumlah query finger_accesses harus konstan. '.$message);
+        $this->assertSame($small['finger_access_logs'], $large['finger_access_logs'], 'Jumlah query finger_access_logs harus konstan. '.$message);
+
+        // Batas atas sengaja longgar. Yang penting adalah jumlahnya konstan.
+        // Angka ini hanya jaring pengaman agar satu siklus tidak menjadi mahal.
+        $this->assertLessThanOrEqual(6, $large['finger_accesses'] + $large['finger_access_logs'], 'Jumlah query melebihi batas wajar. '.$message);
     }
 
     public function test_finger_import_membuat_lalu_memperbarui_tanpa_duplikat(): void

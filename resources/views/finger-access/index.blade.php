@@ -199,6 +199,43 @@
         .pill-offline { color: var(--red); background: var(--red-bg); }
         .pill-unknown { color: var(--gray); background: var(--gray-bg); }
 
+        /* Sel uptime: angka 24 jam dan strip batang harian. */
+        .uptime-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .uptime-value {
+            min-width: 34px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .uptime-bars {
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 24px;
+            padding: 2px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+
+        .uptime-bar {
+            width: 5px;
+            min-height: 2px;
+            border-radius: 1px;
+            background: var(--green);
+        }
+
+        /* Hari di bawah 95 persen dianggap bermasalah. */
+        .uptime-bar.is-offline { background: var(--red); }
+
+        /* Hari tanpa data tampil abu-abu setinggi penuh. */
+        .uptime-bar.is-null { height: 100%; background: var(--border); }
+
         .empty {
             display: none;
             padding: 28px;
@@ -292,7 +329,23 @@
                                     <td>{{ $device['nama_ruangan'] ?? '-' }}</td>
                                     <td class="mono">{{ $device['ip_address'] ?? '-' }}</td>
                                     <td><span class="pill pill-{{ $device['status'] }}">{{ $statusLabel }}</span></td>
-                                    <td>{{ $device['uptime_24h'] === null ? '-' : $device['uptime_24h'].'%' }}</td>
+                                    <td class="uptime-cell">
+                                        <span class="uptime-value">{{ $device['uptime_24h'] === null ? '-' : $device['uptime_24h'].'%' }}</span>
+                                        <div class="uptime-bars">
+                                            @foreach ($device['history'] as $day)
+                                                @php
+                                                    $percent = $day['percent'];
+                                                    $barClass = $percent === null
+                                                        ? 'is-null'
+                                                        : ($percent >= 95 ? '' : 'is-offline');
+                                                    $barLabel = $percent === null ? '-' : $percent.'%';
+                                                @endphp
+                                                <div class="uptime-bar {{ $barClass }}"
+                                                     @if ($percent !== null) style="height: {{ max(2, min(100, $percent)) }}%" @endif
+                                                     title="{{ $day['label'] }}: {{ $barLabel }}"></div>
+                                            @endforeach
+                                        </div>
+                                    </td>
                                     <td>{{ $device['last_checked_at'] ?? 'Belum dicek' }}</td>
                                 </tr>
                             @endforeach
@@ -354,6 +407,24 @@
         ].join(' ').toLowerCase().trim();
     }
 
+    function barsHtml(device) {
+        var history = Array.isArray(device.history) ? device.history : [];
+
+        var bars = history.map(function (day) {
+            var percent = day.percent === null || day.percent === undefined
+                ? null
+                : Math.max(0, Math.min(100, Math.round(day.percent)));
+            var barClass = percent === null ? 'is-null' : (percent >= 95 ? '' : 'is-offline');
+            var barLabel = percent === null ? '-' : percent + '%';
+            var style = percent === null ? '' : ' style="height: ' + Math.max(2, percent) + '%"';
+
+            return '<div class="uptime-bar ' + barClass + '"' + style +
+                ' title="' + esc(day.label) + ': ' + esc(barLabel) + '"></div>';
+        }).join('');
+
+        return '<div class="uptime-bars">' + bars + '</div>';
+    }
+
     function rowHtml(device) {
         var status = safeStatus(device.status);
         var uptime = device.uptime_24h === null || device.uptime_24h === undefined
@@ -365,7 +436,7 @@
             '<td>' + esc(device.nama_ruangan || '-') + '</td>' +
             '<td class="mono">' + esc(device.ip_address || '-') + '</td>' +
             '<td><span class="pill pill-' + status + '">' + statusLabel(status) + '</span></td>' +
-            '<td>' + uptime + '</td>' +
+            '<td class="uptime-cell"><span class="uptime-value">' + uptime + '</span>' + barsHtml(device) + '</td>' +
             '<td>' + esc(device.last_checked_at || 'Belum dicek') + '</td>' +
             '</tr>';
     }

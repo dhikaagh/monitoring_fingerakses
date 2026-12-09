@@ -19,8 +19,9 @@ class PruneFingerAccessLogs extends Command
     public function handle(): int
     {
         $uptimeHours = max(1, (int) config('finger.uptime_hours', 24));
+        $historyDays = max(1, (int) config('finger.history_days', 7));
 
-        $days = $this->resolveDays($uptimeHours);
+        $days = $this->resolveDays($uptimeHours, $historyDays);
         $dryRun = (bool) $this->option('dry-run');
 
         $cutoff = now()->subDays($days);
@@ -85,7 +86,7 @@ class PruneFingerAccessLogs extends Command
     /**
      * Tentukan masa simpan dalam hari.
      */
-    private function resolveDays(int $uptimeHours): int
+    private function resolveDays(int $uptimeHours, int $historyDays): int
     {
         $option = $this->option('days');
 
@@ -96,15 +97,17 @@ class PruneFingerAccessLogs extends Command
         $days = max(1, $days);
 
         // Pagar keselamatan: retensi tidak boleh lebih pendek dari jendela uptime.
+        // Retensi juga tidak boleh lebih pendek dari riwayat uptime harian.
         // Bila log dihapus lebih awal, DeviceUptime kehilangan data.
         // Uptime lalu tampil salah, walaupun log baru masih ditulis.
-        $minimumDays = (int) ceil($uptimeHours / 24);
+        $minimumDays = max((int) ceil($uptimeHours / 24), $historyDays);
 
         if ($days < $minimumDays) {
             $this->warn(sprintf(
-                'Masa simpan %d hari lebih pendek dari jendela uptime %d jam. Masa simpan dinaikkan ke %d hari.',
+                'Masa simpan %d hari lebih pendek dari jendela uptime %d jam dan riwayat harian %d hari. Masa simpan dinaikkan ke %d hari.',
                 $days,
                 $uptimeHours,
+                $historyDays,
                 $minimumDays
             ));
 

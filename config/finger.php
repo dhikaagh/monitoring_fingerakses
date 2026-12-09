@@ -16,6 +16,10 @@ return [
     // Rentang perhitungan kolom uptime, dalam jam.
     'uptime_hours' => (int) env('FINGER_UPTIME_HOURS', 24),
 
+    // Jumlah hari riwayat uptime harian di dashboard, dalam hari.
+    // Masa simpan log tidak boleh lebih pendek dari nilai ini.
+    'history_days' => (int) env('FINGER_HISTORY_DAYS', 7),
+
     // Masa simpan log finger_access_logs, dalam hari.
     // Nilai ini tidak boleh lebih pendek dari jendela uptime.
     // Command finger:prune-logs memakai batas yang lebih tinggi bila nilai ini terlalu pendek.

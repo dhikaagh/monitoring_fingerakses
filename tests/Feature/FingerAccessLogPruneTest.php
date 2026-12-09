@@ -85,6 +85,7 @@ class FingerAccessLogPruneTest extends TestCase
         config([
             'finger.log_retention_days' => 1,
             'finger.uptime_hours' => 72,
+            'finger.history_days' => 1,
         ]);
 
         $device = $this->makeDevice();
@@ -172,6 +173,7 @@ class FingerAccessLogPruneTest extends TestCase
         config([
             'finger.log_retention_days' => 30,
             'finger.uptime_hours' => 24,
+            'finger.history_days' => 1,
         ]);
 
         $device = $this->makeDevice();
@@ -182,5 +184,29 @@ class FingerAccessLogPruneTest extends TestCase
 
         $this->assertDatabaseMissing('finger_access_logs', ['id' => $old->getKey()]);
         $this->assertDatabaseHas('finger_access_logs', ['id' => $new->getKey()]);
+    }
+
+    public function test_pagar_retensi_mengikuti_riwayat_harian(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00:00'));
+
+        // Retensi 1 hari lebih pendek dari riwayat harian 7 hari.
+        // Pagar harus menaikkan retensi ke 7 hari.
+        config([
+            'finger.log_retention_days' => 1,
+            'finger.uptime_hours' => 24,
+            'finger.history_days' => 7,
+        ]);
+
+        $device = $this->makeDevice();
+        $old = $this->makeLog($device, now()->subDays(10));
+        $middle = $this->makeLog($device, now()->subDays(2));
+
+        $this->artisan('finger:prune-logs')
+            ->expectsOutputToContain('riwayat harian 7 hari')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseMissing('finger_access_logs', ['id' => $old->getKey()]);
+        $this->assertDatabaseHas('finger_access_logs', ['id' => $middle->getKey()]);
     }
 }

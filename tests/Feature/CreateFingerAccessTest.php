@@ -24,7 +24,7 @@ class CreateFingerAccessTest extends TestCase
         $this->post('/finger-access', $payload)->assertRedirect('/login');
     }
 
-    public function test_store_dengan_session_menyimpan_target_baru_dengan_status_unknown(): void
+    public function test_store_dengan_session_menyimpan_target_pemantauan_baru_dengan_status_unknown(): void
     {
         $this->loginAsAdmin();
 
@@ -192,7 +192,7 @@ class CreateFingerAccessTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('id="open-add-modal"', false);
-        $response->assertSee('id="add-target-modal"', false);
+        $response->assertSee('id="add-server-modal"', false);
         $response->assertSee('name="unit"', false);
         $response->assertSee('list="unit-options"', false);
         $response->assertSee('<datalist id="unit-options">', false);

@@ -506,13 +506,13 @@
     <p class="footer">Sistem monitoring status jaringan perangkat finger access &mdash; skripsi, PT Sanbe Farma Unit 2</p>
 </div>
 
-<div class="modal-backdrop" id="add-target-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title" hidden>
+<div class="modal-backdrop" id="add-server-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title" hidden>
     <div class="modal-dialog">
         <div class="modal-header">
             <h2 id="add-modal-title">Tambah Server / Perangkat</h2>
             <button type="button" class="modal-close" id="close-add-modal" aria-label="Tutup">&times;</button>
         </div>
-        <form id="add-target-form" novalidate>
+        <form id="add-server-form" novalidate>
             <div class="form-error" id="add-form-error" role="alert" hidden></div>
 
             <div class="form-group">
@@ -584,10 +584,10 @@
     var searchInput = document.getElementById('search');
     var unitFilter = document.getElementById('unit-filter');
     var openModalBtn = document.getElementById('open-add-modal');
-    var addModal = document.getElementById('add-target-modal');
+    var addModal = document.getElementById('add-server-modal');
     var closeModalBtn = document.getElementById('close-add-modal');
     var cancelModalBtn = document.getElementById('cancel-add-modal');
-    var addForm = document.getElementById('add-target-form');
+    var addForm = document.getElementById('add-server-form');
     var submitModalBtn = document.getElementById('submit-add-modal');
     var formError = document.getElementById('add-form-error');
     var unitOptions = document.getElementById('unit-options');
@@ -844,6 +844,11 @@
         };
     }
 
+    function showFormError(message) {
+        formError.textContent = message;
+        formError.hidden = false;
+    }
+
     function clearFormErrors() {
         formError.textContent = '';
         formError.hidden = true;
@@ -937,8 +942,7 @@
                 }
 
                 if (!response.ok) {
-                    formError.textContent = 'Gagal menyimpan data. Coba lagi.';
-                    formError.hidden = false;
+                    showFormError('Gagal menyimpan data. Coba lagi.');
                     return;
                 }
 
@@ -947,8 +951,7 @@
                 fetchDashboardData().then(applyPayload).catch(function () {});
             });
         }).catch(function () {
-            formError.textContent = 'Gagal menyimpan data. Coba lagi.';
-            formError.hidden = false;
+            showFormError('Gagal menyimpan data. Coba lagi.');
         }).finally(function () {
             submitModalBtn.disabled = false;
         });

@@ -64,6 +64,7 @@ class StreamTest extends TestCase
             'kode_ruangan' => 'R.135A',
             'nama_ruangan' => 'VACANT',
             'ip_address' => '192.168.202.24',
+            'port' => 8080,
             'status' => 'offline',
             'last_checked_at' => now(),
         ]);
@@ -81,6 +82,8 @@ class StreamTest extends TestCase
         $this->assertArrayHasKey('summary', $payload);
         $this->assertArrayHasKey('units', $payload);
         $this->assertArrayHasKey('history_days', $payload);
+        $this->assertSame(8080, $payload['units'][0]['devices'][0]['port']);
+        $this->assertSame(4370, $payload['units'][0]['devices'][1]['port']);
 
         $expected = $this->get('/finger-access/data')->json();
 

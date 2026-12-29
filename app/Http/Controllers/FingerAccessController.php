@@ -106,6 +106,7 @@ class FingerAccessController extends Controller
                 'kode_ruangan',
                 'nama_ruangan',
                 'ip_address',
+                'port',
                 'status',
                 'last_checked_at',
                 'uptime_24h',
@@ -118,6 +119,7 @@ class FingerAccessController extends Controller
                         $device['kode_ruangan'],
                         $device['nama_ruangan'],
                         $device['ip_address'],
+                        $device['port'],
                         $device['status'],
                         $device['last_checked_at'],
                         $device['uptime_24h'],
@@ -137,6 +139,8 @@ class FingerAccessController extends Controller
         return FingerAccess::query()
             ->orderBy('unit')
             ->orderBy('kode_ruangan')
+            ->orderBy('ip_address')
+            ->orderBy('port')
             ->get();
     }
 
@@ -184,6 +188,7 @@ class FingerAccessController extends Controller
                     'kode_ruangan' => $device->kode_ruangan,
                     'nama_ruangan' => $device->nama_ruangan,
                     'ip_address' => $device->ip_address,
+                    'port' => $device->port,
                     'status' => $status,
                     'last_checked_at' => $device->last_checked_at?->format('Y-m-d H:i:s'),
                     'uptime_24h' => $uptimes[$device->getKey()] ?? null,

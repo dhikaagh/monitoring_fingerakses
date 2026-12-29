@@ -24,6 +24,7 @@ class ImportFingerAccess extends Command
         'nama' => 'nama_ruangan',
         'ip_address' => 'ip_address',
         'ip' => 'ip_address',
+        'port' => 'port',
     ];
 
     public function handle(): int
@@ -48,6 +49,7 @@ class ImportFingerAccess extends Command
         $updated = 0;
         $skipped = 0;
         $header = null;
+        $defaultPort = (int) config('finger.port', 4370);
 
         try {
             while (($row = fgetcsv($handle)) !== false) {
@@ -80,17 +82,29 @@ class ImportFingerAccess extends Command
                     continue;
                 }
 
+                $port = $this->parsePort($data['port'] ?? '', $defaultPort);
+
+                if ($port === null) {
+                    $skipped++;
+
+                    continue;
+                }
+
                 $attributes = array_filter([
                     'unit' => $data['unit'] ?? null,
                     'kode_ruangan' => $data['kode_ruangan'] ?? null,
                     'nama_ruangan' => $data['nama_ruangan'] ?? null,
                 ], static fn ($value) => $value !== null && $value !== '');
 
-                $device = FingerAccess::query()->where('ip_address', $ip)->first();
+                $device = FingerAccess::query()
+                    ->where('ip_address', $ip)
+                    ->where('port', $port)
+                    ->first();
 
                 if ($device === null) {
                     FingerAccess::create(array_merge($attributes, [
                         'ip_address' => $ip,
+                        'port' => $port,
                         'status' => 'unknown',
                     ]));
 
@@ -145,5 +159,24 @@ class ImportFingerAccess extends Command
         }
 
         return true;
+    }
+
+    private function parsePort(string $rawPort, int $defaultPort): ?int
+    {
+        if ($rawPort === '') {
+            return $defaultPort;
+        }
+
+        if (! ctype_digit($rawPort)) {
+            return null;
+        }
+
+        $port = (int) $rawPort;
+
+        if ($port < 1 || $port > 65535) {
+            return null;
+        }
+
+        return $port;
     }
 }

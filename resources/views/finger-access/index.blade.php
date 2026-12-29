@@ -320,7 +320,7 @@
     </section>
 
     <section class="toolbar">
-        <input type="search" id="search" placeholder="Cari kode ruangan, nama ruangan, atau IP..." autocomplete="off">
+        <input type="search" id="search" placeholder="Cari kode ruangan, nama ruangan, atau IP:port..." autocomplete="off">
         <select id="unit-filter">
             <option value="">Semua Unit</option>
             @foreach ($unitNames as $unitName)
@@ -349,13 +349,15 @@
                         <tbody>
                             @foreach ($unit['devices'] as $device)
                                 @php
-                                    $searchText = strtolower(trim(($device['kode_ruangan'] ?? '').' '.($device['nama_ruangan'] ?? '').' '.($device['ip_address'] ?? '')));
+                                    $address = ! empty($device['ip_address']) ? $device['ip_address'].':'.($device['port'] ?? config('finger.port', 4370)) : '-';
+                                    $searchAddress = ! empty($device['ip_address']) ? $address : '';
+                                    $searchText = strtolower(trim(($device['kode_ruangan'] ?? '').' '.($device['nama_ruangan'] ?? '').' '.$searchAddress));
                                     $statusLabel = $device['status'] === 'online' ? 'ONLINE' : ($device['status'] === 'offline' ? 'OFFLINE' : 'BELUM');
                                 @endphp
                                 <tr data-search="{{ $searchText }}">
                                     <td>{{ $device['kode_ruangan'] ?? '-' }}</td>
                                     <td>{{ $device['nama_ruangan'] ?? '-' }}</td>
-                                    <td class="mono">{{ $device['ip_address'] ?? '-' }}</td>
+                                    <td class="mono">{{ $address }}</td>
                                     <td><span class="pill pill-{{ $device['status'] }}">{{ $statusLabel }}</span></td>
                                     <td class="uptime-cell">
                                         <span class="uptime-value">{{ $device['uptime_24h'] === null ? '-' : $device['uptime_24h'].'%' }}</span>
@@ -394,6 +396,7 @@
     'use strict';
 
     var pollInterval = {{ (int) $pollInterval }};
+    var defaultPort = {{ (int) config('finger.port', 4370) }};
     // Satu sumber angka untuk Blade dan JavaScript. Batas ini yang menentukan warna batang.
     var uptimeThreshold = {{ (int) $uptimeThreshold }};
     var dataUrl = @json(route('finger-access.data'), JSON_UNESCAPED_SLASHES);
@@ -435,11 +438,19 @@
         return status === 'online' || status === 'offline' ? status : 'unknown';
     }
 
+    function formatAddress(device) {
+        if (!device.ip_address) { return ''; }
+        var port = device.port === null || device.port === undefined || device.port === ''
+            ? defaultPort
+            : device.port;
+        return device.ip_address + ':' + port;
+    }
+
     function searchText(device) {
         return [
             device.kode_ruangan || '',
             device.nama_ruangan || '',
-            device.ip_address || ''
+            formatAddress(device)
         ].join(' ').toLowerCase().trim();
     }
 
@@ -470,7 +481,7 @@
         return '<tr data-search="' + esc(searchText(device)) + '">' +
             '<td>' + esc(device.kode_ruangan || '-') + '</td>' +
             '<td>' + esc(device.nama_ruangan || '-') + '</td>' +
-            '<td class="mono">' + esc(device.ip_address || '-') + '</td>' +
+            '<td class="mono">' + esc(formatAddress(device) || '-') + '</td>' +
             '<td><span class="pill pill-' + status + '">' + statusLabel(status) + '</span></td>' +
             '<td class="uptime-cell"><span class="uptime-value">' + uptime + '</span>' + barsHtml(device) + '</td>' +
             '<td>' + esc(device.last_checked_at || 'Belum dicek') + '</td>' +

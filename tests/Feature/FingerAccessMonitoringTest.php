@@ -40,6 +40,35 @@ class FingerAccessMonitoringTest extends TestCase
         $response->assertSee('192.168.202.23');
     }
 
+    public function test_dashboard_menampilkan_ip_dan_port_serta_mendukung_pencarian_ip_port(): void
+    {
+        $this->loginAsAdmin();
+
+        $this->makeDevice([
+            'kode_ruangan' => 'R.140',
+            'nama_ruangan' => 'FINGER UTAMA',
+            'ip_address' => '192.168.202.23',
+            'port' => 4370,
+        ]);
+
+        $this->makeDevice([
+            'kode_ruangan' => 'R.141',
+            'nama_ruangan' => 'SERVER HTTP',
+            'ip_address' => '192.168.202.23',
+            'port' => 8080,
+        ]);
+
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('<td class="mono">192.168.202.23:4370</td>', false);
+        $response->assertSee('<td class="mono">192.168.202.23:8080</td>', false);
+        $response->assertSee('192.168.202.23:4370', false);
+        $response->assertSee('192.168.202.23:8080', false);
+        $response->assertSee('data-search="r.140 finger utama 192.168.202.23:4370"', false);
+        $response->assertSee('data-search="r.141 server http 192.168.202.23:8080"', false);
+    }
+
     public function test_endpoint_data_mengembalikan_json_sesuai_kontrak(): void
     {
         $this->loginAsAdmin();
@@ -55,6 +84,7 @@ class FingerAccessMonitoringTest extends TestCase
             'kode_ruangan' => 'R.135A',
             'nama_ruangan' => 'VACANT',
             'ip_address' => '192.168.202.24',
+            'port' => 8080,
             'status' => 'offline',
             'last_checked_at' => now(),
         ]);
@@ -76,8 +106,11 @@ class FingerAccessMonitoringTest extends TestCase
             ->assertJsonPath('summary.unknown', 1)
             ->assertJsonPath('units.0.name', 'GBB Penicillin')
             ->assertJsonPath('units.0.devices.0.status', 'unknown')
+            ->assertJsonPath('units.0.devices.0.port', 4370)
             ->assertJsonPath('units.0.devices.1.status', 'offline')
+            ->assertJsonPath('units.0.devices.1.port', 8080)
             ->assertJsonPath('units.0.devices.2.status', 'online')
+            ->assertJsonPath('units.0.devices.2.port', 4370)
             ->assertJsonStructure([
                 'updated_at',
                 'summary' => ['total', 'online', 'offline', 'unknown'],
@@ -85,7 +118,7 @@ class FingerAccessMonitoringTest extends TestCase
                     [
                         'name',
                         'devices' => [
-                            ['kode_ruangan', 'nama_ruangan', 'ip_address', 'status', 'last_checked_at', 'uptime_24h'],
+                            ['kode_ruangan', 'nama_ruangan', 'ip_address', 'port', 'status', 'last_checked_at', 'uptime_24h'],
                         ],
                     ],
                 ],
@@ -101,6 +134,14 @@ class FingerAccessMonitoringTest extends TestCase
             'last_checked_at' => now(),
         ]);
 
+        $this->makeDevice([
+            'kode_ruangan' => 'R.141',
+            'nama_ruangan' => 'SERVER HTTP',
+            'port' => 8080,
+            'status' => 'offline',
+            'last_checked_at' => now(),
+        ]);
+
         $response = $this->get('/finger-access/export');
 
         $response->assertOk();
@@ -109,12 +150,12 @@ class FingerAccessMonitoringTest extends TestCase
         $csv = $response->streamedContent();
 
         $this->assertStringContainsString(
-            'unit,kode_ruangan,nama_ruangan,ip_address,status,last_checked_at,uptime_24h',
+            'unit,kode_ruangan,nama_ruangan,ip_address,port,status,last_checked_at,uptime_24h',
             $csv
         );
         $this->assertStringContainsString('GBB Penicillin', $csv);
-        $this->assertStringContainsString('192.168.202.23', $csv);
-        $this->assertStringContainsString('online', $csv);
+        $this->assertStringContainsString('192.168.202.23,4370,online', $csv);
+        $this->assertStringContainsString('192.168.202.23,8080,offline', $csv);
     }
 
     public function test_finger_check_menulis_satu_log_per_perubahan_status(): void
@@ -272,6 +313,7 @@ class FingerAccessMonitoringTest extends TestCase
             $this->assertSame(1, FingerAccess::count());
             $this->assertDatabaseHas('finger_accesses', [
                 'ip_address' => '192.168.202.23',
+                'port' => 4370,
                 'kode_ruangan' => 'R.140',
                 'status' => 'unknown',
             ]);
@@ -289,6 +331,62 @@ class FingerAccessMonitoringTest extends TestCase
                 'ip_address' => '192.168.202.23',
                 'kode_ruangan' => 'R.141',
                 'nama_ruangan' => 'Ruang Baru',
+            ]);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    public function test_finger_import_mendukung_kolom_port_opsional_dan_upsert_per_ip_port(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'devices').'.csv';
+
+        file_put_contents($file, implode("\n", [
+            'unit,kode_ruangan,nama_ruangan,ip_address,port',
+            'GBB Penicillin,R.140,Finger Utama,192.168.202.23,4370',
+            'GBB Penicillin,R.141,Server HTTP,192.168.202.23,8080',
+            'GBB Penicillin,R.142,Finger Default,192.168.202.24,',
+            'GBB Penicillin,R.143,Port Tidak Valid,192.168.202.25,abc',
+            'GBB Penicillin,R.144,Port Di Luar Batas,192.168.202.26,70000',
+        ])."\n");
+
+        try {
+            $this->artisan('finger:import', ['file' => $file])->assertExitCode(0);
+
+            $this->assertSame(3, FingerAccess::count());
+            $this->assertDatabaseHas('finger_accesses', [
+                'ip_address' => '192.168.202.23',
+                'port' => 4370,
+                'kode_ruangan' => 'R.140',
+            ]);
+            $this->assertDatabaseHas('finger_accesses', [
+                'ip_address' => '192.168.202.23',
+                'port' => 8080,
+                'kode_ruangan' => 'R.141',
+            ]);
+            $this->assertDatabaseHas('finger_accesses', [
+                'ip_address' => '192.168.202.24',
+                'port' => 4370,
+                'kode_ruangan' => 'R.142',
+            ]);
+
+            file_put_contents($file, implode("\n", [
+                'unit,kode_ruangan,nama_ruangan,ip_address,port',
+                'GBB Penicillin,R.141,Server API,192.168.202.23,8080',
+            ])."\n");
+
+            $this->artisan('finger:import', ['file' => $file])->assertExitCode(0);
+
+            $this->assertSame(3, FingerAccess::count());
+            $this->assertDatabaseHas('finger_accesses', [
+                'ip_address' => '192.168.202.23',
+                'port' => 8080,
+                'nama_ruangan' => 'Server API',
+            ]);
+            $this->assertDatabaseHas('finger_accesses', [
+                'ip_address' => '192.168.202.23',
+                'port' => 4370,
+                'nama_ruangan' => 'Finger Utama',
             ]);
         } finally {
             @unlink($file);

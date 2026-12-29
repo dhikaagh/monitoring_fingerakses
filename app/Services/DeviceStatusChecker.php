@@ -24,7 +24,7 @@ class DeviceStatusChecker
     }
 
     /**
-     * Cek banyak target sekaligus.
+     * Cek banyak target pemantauan sekaligus.
      *
      * @param  array<int, array{ip_address: string|null, port?: int|null}>  $targets
      * @return array<string, bool> contoh: ['192.168.202.23:4370' => true]
@@ -71,7 +71,7 @@ class DeviceStatusChecker
     }
 
     /**
-     * Cek satu target.
+     * Cek satu target pemantauan.
      */
     public function check(string $ip, ?int $port = null): bool
     {

@@ -14,8 +14,8 @@ Aplikasi ini **bukan** sistem presensi.
 | --- | --- | --- |
 | **Perangkat finger access** | Mesin absensi ZKTeco di dinding ruangan. Punya alamat IP dan port TCP default `4370`. | "device", "mesin absen" |
 | **Server** | Host atau layanan jaringan selain perangkat finger access. Aplikasi memantau server lewat koneksi TCP pada port tertentu. | "host", "node" |
-| **Target pemantauan** | Satu baris di tabel `finger_accesses`. Target berupa perangkat finger access atau server dengan pasangan unik `(ip_address, port)`. | "target", "endpoint" |
-| **Port** | Nomor port TCP per target (`1`–`65535`, default `4370`). Satu alamat IP dapat memiliki beberapa target dengan port berbeda. | "port global" |
+| **Target pemantauan** | Satu baris di tabel `finger_accesses`. Target pemantauan berupa perangkat finger access atau server dengan pasangan unik `(ip_address, port)`. | "target", "endpoint" |
+| **Port** | Nomor port TCP per target pemantauan (`1`–`65535`, default `4370`). Satu alamat IP dapat memiliki beberapa target pemantauan dengan port berbeda. | "port global" |
 | **Unit** | Kelompok produksi tempat perangkat berada. Contoh: `GBB Penicillin`. Satu unit berisi banyak perangkat. | "line", "plant" |
 | **Kode ruangan** | Kode ruangan tempat perangkat dipasang. Contoh: `R.135A`. | "kode", "room" |
 | **Nama ruangan** | Nama panjang ruangan. Contoh: `PRINTED MATERIAL STORAGE AREA`. | "nama" |

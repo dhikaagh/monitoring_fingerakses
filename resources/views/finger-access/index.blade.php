@@ -146,17 +146,131 @@
 
         .btn {
             display: inline-block;
+            font-family: inherit;
             font-size: 14px;
             font-weight: 500;
             text-decoration: none;
             color: #fff;
             background: var(--accent);
+            border: none;
             border-radius: 8px;
             padding: 9px 14px;
             white-space: nowrap;
+            cursor: pointer;
         }
 
         .btn:hover { background: #1e40af; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-secondary {
+            display: inline-block;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text);
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 14px;
+            cursor: pointer;
+        }
+
+        .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .modal-backdrop.is-open { display: flex; }
+
+        .modal-dialog {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .modal-close {
+            font: inherit;
+            font-size: 22px;
+            line-height: 1;
+            color: var(--muted);
+            background: transparent;
+            border: none;
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+
+        .modal-close:hover { color: var(--text); }
+
+        .form-group { margin-bottom: 14px; }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .form-group input {
+            width: 100%;
+            font: inherit;
+            font-size: 14px;
+            color: var(--text);
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 9px 12px;
+        }
+
+        .form-group input:focus { outline: 2px solid #bfdbfe; border-color: var(--accent); }
+        .form-group input.is-invalid { border-color: var(--red); }
+
+        .field-error {
+            margin: 4px 0 0;
+            font-size: 12px;
+            color: var(--red);
+            min-height: 16px;
+        }
+
+        .form-error {
+            margin-bottom: 14px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: var(--red);
+            background: var(--red-bg);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 18px;
+        }
 
         .table-wrap { overflow-x: auto; }
 
@@ -327,6 +441,7 @@
                 <option value="{{ $unitName }}">{{ $unitName }}</option>
             @endforeach
         </select>
+        <button type="button" class="btn" id="open-add-modal">+ Tambah Server</button>
         <a class="btn" href="{{ route('finger-access.export') }}">Export CSV</a>
     </section>
 
@@ -391,6 +506,58 @@
     <p class="footer">Sistem monitoring status jaringan perangkat finger access &mdash; skripsi, PT Sanbe Farma Unit 2</p>
 </div>
 
+<div class="modal-backdrop" id="add-target-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title" hidden>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h2 id="add-modal-title">Tambah Server / Perangkat</h2>
+            <button type="button" class="modal-close" id="close-add-modal" aria-label="Tutup">&times;</button>
+        </div>
+        <form id="add-target-form" novalidate>
+            <div class="form-error" id="add-form-error" role="alert" hidden></div>
+
+            <div class="form-group">
+                <label for="field-unit">Unit</label>
+                <input type="text" id="field-unit" name="unit" list="unit-options" autocomplete="off" required>
+                <datalist id="unit-options">
+                    @foreach ($unitNames as $unitName)
+                        <option value="{{ $unitName }}"></option>
+                    @endforeach
+                </datalist>
+                <p class="field-error" data-error-for="unit"></p>
+            </div>
+
+            <div class="form-group">
+                <label for="field-kode_ruangan">Kode Ruangan</label>
+                <input type="text" id="field-kode_ruangan" name="kode_ruangan" autocomplete="off" required>
+                <p class="field-error" data-error-for="kode_ruangan"></p>
+            </div>
+
+            <div class="form-group">
+                <label for="field-nama_ruangan">Nama Ruangan (opsional)</label>
+                <input type="text" id="field-nama_ruangan" name="nama_ruangan" autocomplete="off">
+                <p class="field-error" data-error-for="nama_ruangan"></p>
+            </div>
+
+            <div class="form-group">
+                <label for="field-ip_address">IP Address</label>
+                <input type="text" id="field-ip_address" name="ip_address" placeholder="Contoh: 192.168.1.10" autocomplete="off" required>
+                <p class="field-error" data-error-for="ip_address"></p>
+            </div>
+
+            <div class="form-group">
+                <label for="field-port">Port</label>
+                <input type="number" id="field-port" name="port" value="{{ (int) config('finger.port', 4370) }}" min="1" max="65535" required>
+                <p class="field-error" data-error-for="port"></p>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" id="cancel-add-modal">Batal</button>
+                <button type="submit" class="btn" id="submit-add-modal">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 (function () {
     'use strict';
@@ -400,8 +567,10 @@
     // Satu sumber angka untuk Blade dan JavaScript. Batas ini yang menentukan warna batang.
     var uptimeThreshold = {{ (int) $uptimeThreshold }};
     var dataUrl = @json(route('finger-access.data'), JSON_UNESCAPED_SLASHES);
+    var storeUrl = @json(route('finger-access.store'), JSON_UNESCAPED_SLASHES);
     var streamUrl = @json(route('finger-access.stream'), JSON_UNESCAPED_SLASHES);
     var loginUrl = @json(route('login'), JSON_UNESCAPED_SLASHES);
+    var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
 
     var stream = null;
     var streamErrors = 0;
@@ -414,6 +583,16 @@
     var lastUpdated = document.getElementById('last-updated');
     var searchInput = document.getElementById('search');
     var unitFilter = document.getElementById('unit-filter');
+    var openModalBtn = document.getElementById('open-add-modal');
+    var addModal = document.getElementById('add-target-modal');
+    var closeModalBtn = document.getElementById('close-add-modal');
+    var cancelModalBtn = document.getElementById('cancel-add-modal');
+    var addForm = document.getElementById('add-target-form');
+    var submitModalBtn = document.getElementById('submit-add-modal');
+    var formError = document.getElementById('add-form-error');
+    var unitOptions = document.getElementById('unit-options');
+    var fieldUnit = document.getElementById('field-unit');
+    var fieldPort = document.getElementById('field-port');
 
     var summaryEls = {
         total: document.getElementById('summary-total'),
@@ -549,6 +728,10 @@
 
         if (unitFilter.value !== selectedUnit) { unitFilter.value = ''; }
 
+        unitOptions.innerHTML = units.map(function (unit) {
+            return '<option value="' + esc(unit.name || '') + '"></option>';
+        }).join('');
+
         applyFilter();
     }
 
@@ -576,8 +759,8 @@
         }
     }
 
-    function poll() {
-        fetch(dataUrl, {
+    function fetchDashboardData() {
+        return fetch(dataUrl, {
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             cache: 'no-store'
         }).then(function (response) {
@@ -589,7 +772,11 @@
             }
             if (!response.ok) { throw new Error('HTTP ' + response.status); }
             return response.json();
-        }).then(function (payload) {
+        });
+    }
+
+    function poll() {
+        fetchDashboardData().then(function (payload) {
             applyPayload(payload);
             setLive('polling');
         }).catch(function () {
@@ -656,6 +843,116 @@
             startFallbackPolling();
         };
     }
+
+    function clearFormErrors() {
+        formError.textContent = '';
+        formError.hidden = true;
+
+        Array.prototype.forEach.call(addForm.querySelectorAll('[data-error-for]'), function (el) {
+            el.textContent = '';
+        });
+
+        Array.prototype.forEach.call(addForm.querySelectorAll('.is-invalid'), function (el) {
+            el.classList.remove('is-invalid');
+        });
+    }
+
+    function showFieldErrors(errors) {
+        Object.keys(errors).forEach(function (field) {
+            var message = Array.isArray(errors[field]) ? errors[field][0] : errors[field];
+            var errorEl = addForm.querySelector('[data-error-for="' + field + '"]');
+            var inputEl = document.getElementById('field-' + field);
+
+            if (errorEl) { errorEl.textContent = message || ''; }
+            if (inputEl) { inputEl.classList.add('is-invalid'); }
+        });
+    }
+
+    function openModal() {
+        clearFormErrors();
+        if (!fieldPort.value) { fieldPort.value = String(defaultPort); }
+        addModal.hidden = false;
+        addModal.classList.add('is-open');
+        fieldUnit.focus();
+    }
+
+    function closeModal() {
+        addModal.classList.remove('is-open');
+        addModal.hidden = true;
+        openModalBtn.focus();
+    }
+
+    function resetModalForm() {
+        addForm.reset();
+        fieldPort.value = String(defaultPort);
+        clearFormErrors();
+    }
+
+    openModalBtn.addEventListener('click', openModal);
+    closeModalBtn.addEventListener('click', closeModal);
+    cancelModalBtn.addEventListener('click', closeModal);
+
+    addModal.addEventListener('click', function (event) {
+        if (event.target === addModal) { closeModal(); }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && addModal.classList.contains('is-open')) {
+            closeModal();
+        }
+    });
+
+    addForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        clearFormErrors();
+        submitModalBtn.disabled = true;
+
+        var payload = {
+            unit: fieldUnit.value,
+            kode_ruangan: document.getElementById('field-kode_ruangan').value,
+            nama_ruangan: document.getElementById('field-nama_ruangan').value,
+            ip_address: document.getElementById('field-ip_address').value,
+            port: fieldPort.value
+        };
+
+        fetch(storeUrl, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify(payload)
+        }).then(function (response) {
+            if (response.status === 401) {
+                window.location.href = loginUrl;
+                return null;
+            }
+
+            return response.json().catch(function () { return {}; }).then(function (body) {
+                if (response.status === 422) {
+                    showFieldErrors(body.errors || {});
+                    return;
+                }
+
+                if (!response.ok) {
+                    formError.textContent = 'Gagal menyimpan data. Coba lagi.';
+                    formError.hidden = false;
+                    return;
+                }
+
+                resetModalForm();
+                closeModal();
+                fetchDashboardData().then(applyPayload).catch(function () {});
+            });
+        }).catch(function () {
+            formError.textContent = 'Gagal menyimpan data. Coba lagi.';
+            formError.hidden = false;
+        }).finally(function () {
+            submitModalBtn.disabled = false;
+        });
+    });
 
     searchInput.addEventListener('input', applyFilter);
     unitFilter.addEventListener('change', applyFilter);

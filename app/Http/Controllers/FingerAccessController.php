@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\FingerAccess;
 use App\Services\DeviceUptime;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FingerAccessController extends Controller
@@ -32,6 +34,57 @@ class FingerAccessController extends Controller
     public function data(): JsonResponse
     {
         return response()->json($this->buildPayload($this->devices()));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'unit' => ['required', 'string', 'max:255'],
+            'kode_ruangan' => ['required', 'string', 'max:255'],
+            'nama_ruangan' => ['nullable', 'string', 'max:255'],
+            'ip_address' => [
+                'bail',
+                'required',
+                'string',
+                'ip',
+                Rule::unique('finger_accesses', 'ip_address')
+                    ->where(fn ($query) => $query->where('port', $request->integer('port'))),
+            ],
+            'port' => ['required', 'integer', 'between:1,65535'],
+        ], [
+            'unit.required' => 'Unit wajib diisi.',
+            'unit.string' => 'Unit harus berupa teks.',
+            'kode_ruangan.required' => 'Kode ruangan wajib diisi.',
+            'kode_ruangan.string' => 'Kode ruangan harus berupa teks.',
+            'nama_ruangan.string' => 'Nama ruangan harus berupa teks.',
+            'ip_address.required' => 'IP address wajib diisi.',
+            'ip_address.ip' => 'Format IP address tidak valid.',
+            'ip_address.unique' => 'Kombinasi IP address dan port sudah terdaftar.',
+            'port.required' => 'Port wajib diisi.',
+            'port.integer' => 'Port harus berupa bilangan bulat.',
+            'port.between' => 'Port harus antara 1 sampai 65535.',
+        ]);
+
+        $device = FingerAccess::create([
+            'unit' => $validated['unit'],
+            'kode_ruangan' => $validated['kode_ruangan'],
+            'nama_ruangan' => $validated['nama_ruangan'] ?? null,
+            'ip_address' => $validated['ip_address'],
+            'port' => (int) $validated['port'],
+            'status' => 'unknown',
+        ]);
+
+        return response()->json([
+            'data' => [
+                'id' => $device->id,
+                'unit' => $device->unit,
+                'kode_ruangan' => $device->kode_ruangan,
+                'nama_ruangan' => $device->nama_ruangan,
+                'ip_address' => $device->ip_address,
+                'port' => $device->port,
+                'status' => $device->status,
+            ],
+        ], 201);
     }
 
     /**

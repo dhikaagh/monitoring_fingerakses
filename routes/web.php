@@ -11,6 +11,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [FingerAccessController::class, 'index'])->name('finger-access.index');
+    Route::post('/finger-access', [FingerAccessController::class, 'store'])->name('finger-access.store');
     Route::get('/finger-access/data', [FingerAccessController::class, 'data'])->name('finger-access.data');
     Route::get('/finger-access/stream', [FingerAccessController::class, 'stream'])->name('finger-access.stream');
     Route::get('/finger-access/export', [FingerAccessController::class, 'export'])->name('finger-access.export');

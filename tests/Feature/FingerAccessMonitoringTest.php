@@ -128,8 +128,8 @@ class FingerAccessMonitoringTest extends TestCase
         ]);
 
         $results = [
-            '192.168.202.23' => true,
-            '192.168.202.24' => false,
+            '192.168.202.23:4370' => true,
+            '192.168.202.24:4370' => false,
         ];
 
         $this->mock(DeviceStatusChecker::class, function ($mock) use ($results) {
@@ -164,7 +164,7 @@ class FingerAccessMonitoringTest extends TestCase
         $device = $this->makeDevice(['status' => 'online']);
 
         $this->mock(DeviceStatusChecker::class, function ($mock) {
-            $mock->shouldReceive('checkMany')->once()->andReturn(['192.168.202.23' => false]);
+            $mock->shouldReceive('checkMany')->once()->andReturn(['192.168.202.23:4370' => false]);
         });
 
         $this->artisan('finger:check')->assertExitCode(0);
@@ -209,9 +209,16 @@ class FingerAccessMonitoringTest extends TestCase
 
         // Semua perangkat offline, status awal unknown, belum ada log.
         $this->mock(DeviceStatusChecker::class, function ($mock) {
-            $mock->shouldReceive('checkMany')->andReturnUsing(
-                fn (array $ips) => array_fill_keys($ips, false)
-            );
+            $mock->shouldReceive('checkMany')->andReturnUsing(function (array $targets) {
+                $results = [];
+
+                foreach ($targets as $target) {
+                    $key = DeviceStatusChecker::targetKey((string) $target['ip_address'], (int) $target['port']);
+                    $results[$key] = false;
+                }
+
+                return $results;
+            });
         });
 
         foreach ([1, 2] as $index) {

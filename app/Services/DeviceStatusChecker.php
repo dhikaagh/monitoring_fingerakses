@@ -12,40 +12,68 @@ namespace App\Services;
  */
 class DeviceStatusChecker
 {
-    /**
-     * Cek banyak IP sekaligus.
-     *
-     * @param  array<int, string|null>  $ips
-     * @return array<string, bool> contoh: ['192.168.202.23' => true]
-     */
-    public function checkMany(array $ips): array
+    public static function targetKey(string $ip, int $port): string
     {
-        $ips = array_values(array_unique(array_filter(
-            array_map(static fn ($ip) => is_string($ip) ? trim($ip) : '', $ips),
-            static fn (string $ip) => $ip !== ''
-        )));
+        $ip = trim($ip);
 
-        if ($ips === []) {
+        if (str_contains($ip, ':')) {
+            return "[{$ip}]:{$port}";
+        }
+
+        return "{$ip}:{$port}";
+    }
+
+    /**
+     * Cek banyak target sekaligus.
+     *
+     * @param  array<int, array{ip_address: string|null, port?: int|null}>  $targets
+     * @return array<string, bool> contoh: ['192.168.202.23:4370' => true]
+     */
+    public function checkMany(array $targets): array
+    {
+        $normalized = [];
+
+        foreach ($targets as $target) {
+            $ip = is_string($target['ip_address'] ?? null) ? trim($target['ip_address']) : '';
+
+            if ($ip === '') {
+                continue;
+            }
+
+            $rawPort = $target['port'] ?? null;
+            $port = (is_numeric($rawPort) && (int) $rawPort > 0) ? (int) $rawPort : $this->port();
+            $key = self::targetKey($ip, $port);
+
+            $normalized[$key] = [
+                'ip_address' => $ip,
+                'port' => $port,
+            ];
+        }
+
+        if ($normalized === []) {
             return [];
         }
 
         if ($this->method() === 'ping') {
+            $pingCache = [];
             $results = [];
 
-            foreach ($ips as $ip) {
-                $results[$ip] = $this->checkByPing($ip);
+            foreach ($normalized as $key => $target) {
+                $ip = $target['ip_address'];
+                $pingCache[$ip] ??= $this->checkByPing($ip);
+                $results[$key] = $pingCache[$ip];
             }
 
             return $results;
         }
 
-        return $this->checkManyByTcp($ips);
+        return $this->checkManyByTcp($normalized);
     }
 
     /**
-     * Cek satu IP.
+     * Cek satu target.
      */
-    public function check(string $ip): bool
+    public function check(string $ip, ?int $port = null): bool
     {
         $ip = trim($ip);
 
@@ -53,7 +81,10 @@ class DeviceStatusChecker
             return false;
         }
 
-        return $this->checkMany([$ip])[$ip] ?? false;
+        $resolvedPort = ($port !== null && $port > 0) ? $port : $this->port();
+        $key = self::targetKey($ip, $resolvedPort);
+
+        return $this->checkMany([['ip_address' => $ip, 'port' => $resolvedPort]])[$key] ?? false;
     }
 
     protected function method(): string
@@ -75,25 +106,24 @@ class DeviceStatusChecker
      * Buka semua koneksi TCP secara asynchronous, lalu tunggu sampai
      * deadline batch. Socket yang menjadi writable dianggap online.
      *
-     * @param  array<int, string>  $ips
+     * @param  array<string, array{ip_address: string, port: int}>  $targets
      * @return array<string, bool>
      */
-    private function checkManyByTcp(array $ips): array
+    private function checkManyByTcp(array $targets): array
     {
-        $port = $this->port();
         $timeout = $this->timeout();
         $deadline = microtime(true) + $timeout;
 
-        $results = array_fill_keys($ips, false);
+        $results = array_fill_keys(array_keys($targets), false);
         $sockets = [];
 
         try {
-            foreach ($ips as $ip) {
+            foreach ($targets as $key => $target) {
                 $errno = 0;
                 $errstr = '';
 
                 $socket = @stream_socket_client(
-                    "tcp://{$ip}:{$port}",
+                    "tcp://{$key}",
                     $errno,
                     $errstr,
                     $timeout,
@@ -105,7 +135,7 @@ class DeviceStatusChecker
                 }
 
                 @stream_set_blocking($socket, false);
-                $sockets[$ip] = $socket;
+                $sockets[$key] = $socket;
             }
 
             while ($sockets !== [] && ($remaining = $deadline - microtime(true)) > 0) {
@@ -127,17 +157,17 @@ class DeviceStatusChecker
                 }
 
                 foreach ($write as $socket) {
-                    $ip = array_search($socket, $sockets, true);
+                    $key = array_search($socket, $sockets, true);
 
-                    if ($ip === false) {
+                    if ($key === false) {
                         continue;
                     }
 
                     // Socket writable = handshake TCP berhasil.
-                    $results[$ip] = @stream_socket_get_name($socket, true) !== false;
+                    $results[$key] = @stream_socket_get_name($socket, true) !== false;
 
                     @fclose($socket);
-                    unset($sockets[$ip]);
+                    unset($sockets[$key]);
                 }
             }
         } catch (\Throwable $e) {
@@ -155,7 +185,7 @@ class DeviceStatusChecker
     /**
      * Fallback ICMP ping, OS-aware dan dibungkus escapeshellarg.
      */
-    private function checkByPing(string $ip): bool
+    protected function checkByPing(string $ip): bool
     {
         $host = escapeshellarg($ip);
         $isWindows = strtoupper(substr(PHP_OS_FAMILY, 0, 3)) === 'WIN';

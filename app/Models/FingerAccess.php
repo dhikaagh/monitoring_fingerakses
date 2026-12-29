@@ -12,13 +12,19 @@ class FingerAccess extends Model
         'kode_ruangan',
         'nama_ruangan',
         'ip_address',
+        'port',
         'status',
         'last_checked_at',
+    ];
+
+    protected $attributes = [
+        'port' => 4370,
     ];
 
     protected function casts(): array
     {
         return [
+            'port' => 'integer',
             'last_checked_at' => 'datetime',
         ];
     }

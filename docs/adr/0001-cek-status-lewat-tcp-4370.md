@@ -1,6 +1,6 @@
 # 0001. Cek status perangkat lewat TCP port 4370, bukan ICMP
 
-- **Status:** Diterima
+- **Status:** Diperbarui oleh ADR 0007
 - **Tanggal:** 2026-12-09
 
 ## Konteks

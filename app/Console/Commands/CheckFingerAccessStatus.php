@@ -42,7 +42,12 @@ class CheckFingerAccessStatus extends Command
                 return self::SUCCESS;
             }
 
-            $results = $checker->checkMany($devices->pluck('ip_address')->all());
+            $targets = $devices->map(static fn (FingerAccess $device) => [
+                'ip_address' => $device->ip_address,
+                'port' => $device->port,
+            ])->all();
+
+            $results = $checker->checkMany($targets);
 
             $deviceIds = $devices->modelKeys();
 
@@ -70,7 +75,8 @@ class CheckFingerAccessStatus extends Command
             $lines = [];
 
             foreach ($devices as $device) {
-                $isOnline = $results[$device->ip_address] ?? false;
+                $targetKey = DeviceStatusChecker::targetKey((string) $device->ip_address, (int) $device->port);
+                $isOnline = $results[$targetKey] ?? false;
                 $newStatus = $isOnline ? 'online' : 'offline';
 
                 $latestLog = $latestLogs->get($device->getKey());
@@ -103,7 +109,7 @@ class CheckFingerAccessStatus extends Command
                     $lines[] = sprintf(
                         '%s (%s) -> %s',
                         $device->kode_ruangan,
-                        $device->ip_address,
+                        $targetKey,
                         strtoupper($newStatus)
                     );
                 }
